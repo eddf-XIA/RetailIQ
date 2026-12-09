@@ -109,6 +109,19 @@ class LeakageError(AssertionError):
     pass
 
 
+def check_no_leakage(train: pd.DataFrame, origin: pd.Timestamp) -> None:
+    """Invariant: nothing a model trains on may be observed after the forecast origin."""
+    if (train["target_week"] > origin).any() or (train["origin_week"] >= origin).any():
+        raise LeakageError(f"training data for origin {origin} contains information after the origin")
+
+
+def training_set(labelled: pd.DataFrame, origin: pd.Timestamp) -> pd.DataFrame:
+    """All labelled examples observable at the end of ``origin`` (target week on or before it)."""
+    train = labelled[labelled["target_week"] <= origin]
+    check_no_leakage(train, origin)
+    return train.dropna(subset=["units_roll_mean_4"])
+
+
 def rolling_origin_backtest(examples: pd.DataFrame, window: str, first_target: pd.Timestamp,
                             last_target: pd.Timestamp) -> pd.DataFrame:
     """Evaluate every model on targets in [first_target, last_target] with re-fitting per origin."""
@@ -116,11 +129,7 @@ def rolling_origin_backtest(examples: pd.DataFrame, window: str, first_target: p
     in_window = labelled[(labelled["target_week"] >= first_target) & (labelled["target_week"] <= last_target)]
     results = []
     for origin, predict_rows in in_window.groupby("origin_week"):
-        train = labelled[labelled["target_week"] <= origin]
-        # Invariant: nothing the model trains on may be observed after the forecast origin.
-        if (train["target_week"] > origin).any() or (train["origin_week"] >= origin).any():
-            raise LeakageError(f"training data for origin {origin} contains information after the origin")
-        train = train.dropna(subset=["units_roll_mean_4"])
+        train = training_set(labelled, origin)
         for spec in MODELS:
             pred, _ = fit_predict(spec, train, predict_rows)
             results.append(predict_rows[["origin_week", "target_week", "horizon", "store", "division", "y"]]
@@ -149,8 +158,7 @@ def metrics(df: pd.DataFrame, group: list[str]) -> pd.DataFrame:
 
 def fit_final(examples: pd.DataFrame, spec: ModelSpec, origin: pd.Timestamp) -> tuple[pd.DataFrame, object | None]:
     """Fit on everything observable at ``origin`` and forecast h = 1..4 from that origin."""
-    labelled = examples.dropna(subset=["y", "units_roll_mean_4"])
-    train = labelled[labelled["target_week"] <= origin]
+    train = training_set(examples.dropna(subset=["y"]), origin)
     future = examples[examples["origin_week"] == origin]
     pred, model = fit_predict(spec, train, future)
     out = future[["origin_week", "target_week", "horizon", "store", "division"]].assign(model=spec.name, forecast=pred)

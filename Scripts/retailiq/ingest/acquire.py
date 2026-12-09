@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass
@@ -63,7 +64,11 @@ def child_path(directory: str, name: str) -> str:
 
 
 def load_source_manifest() -> dict:
-    return yaml.safe_load(MANIFEST_PATH.read_text(encoding="utf-8"))
+    """Pinned source contract. RETAILIQ_SOURCE_MANIFEST may point to an alternative contract
+    (used by the automated tests with small fixture files)."""
+    override = os.environ.get("RETAILIQ_SOURCE_MANIFEST")
+    path = Path(override) if override else MANIFEST_PATH
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def batch_id_for(digests: list[str]) -> str:

@@ -73,6 +73,12 @@ def scd2_merge(spark: SparkSession, table_path: str, incoming: DataFrame, key: s
     new_keys = joined.where(F.col("current_hash").isNull()).drop("current_hash")
     changed = joined.where(F.col("current_hash").isNotNull() & (F.col("current_hash") != F.col("attr_hash"))) \
                     .drop("current_hash")
+    # The staged rows are derived from the target itself, so materialise them (and the change
+    # counts) before the MERGE rewrites the target. Lazy evaluation would otherwise re-read
+    # the post-merge table.
+    new_keys = new_keys.localCheckpoint(eager=True)
+    changed = changed.localCheckpoint(eager=True)
+    n_new, n_changed = new_keys.count(), changed.count()
     staged = (versioned(new_keys, F.col("first_observed_date"))
               .unionByName(versioned(changed, F.lit(change_effective_date)))
               .withColumn("merge_key", F.lit(None).cast("string"))
@@ -84,7 +90,7 @@ def scd2_merge(spark: SparkSession, table_path: str, incoming: DataFrame, key: s
      .whenNotMatchedInsert(condition="s.merge_key IS NULL",
                            values={c: f"s.{c}" for c in staged.columns if c != "merge_key"})
      .execute())
-    return {"operation": "MERGE", "new_keys": new_keys.count(), "changed_keys": changed.count()}
+    return {"operation": "MERGE", "new_keys": n_new, "changed_keys": n_changed}
 
 
 def point_in_time(fact: DataFrame, dim: DataFrame, key: str, surrogate: str, date_col: str) -> DataFrame:

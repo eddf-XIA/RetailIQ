@@ -1,0 +1,28 @@
+dataset:
+  id: 27x8mjm8k4
+  version: 1
+  title: Retail Transactions and Stocks Data
+  doi: 10.17632/27x8mjm8k4.1
+  contributor: Jimmy Smith
+  publisher: Mendeley Data
+  published: '2026-04-27'
+  license: CC BY 4.0
+  license_url: http://creativecommons.org/licenses/by/4.0
+  landing_page: https://data.mendeley.com/datasets/27x8mjm8k4/1
+  api_files_url: https://data.mendeley.com/public-api/datasets/27x8mjm8k4/files?folder_id=root&version=1
+  note: 'Test fixture: verbatim subset of 3 stores x 30 SKUs of the source files'
+files:
+- name: retail_sales_ml_apl.csv
+  entity: sales
+  mendeley_file_id: fixture
+  bytes: 367383
+  sha256: ce0ac118c96bd752a53dfa85a99768c90ac4f9e6c7a4f79ddc6ff0fee81d9846
+  expected_rows: 1162
+  expected_columns: 17
+- name: retail_inventory_ml_apl.csv
+  entity: inventory
+  mendeley_file_id: fixture
+  bytes: 787696
+  sha256: 88a52a937d26ad7ad19b1c503f69333ad2f90e1d72573e506bff5f6706ebdd5e
+  expected_rows: 2205
+  expected_columns: 18

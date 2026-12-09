@@ -39,6 +39,11 @@ INVENTORY_KEY = ["store", "product_no", "sales_channel", "valid_from"]
 LINEAGE = ["_batch_id", "_source_file", "_source_row_number"]
 
 
+def _date(col: str) -> F.Column:
+    """Parse an ISO date; NULL (not an exception) on malformed text, even with ANSI mode on."""
+    return F.to_date(F.try_to_timestamp(F.col(col), F.lit("yyyy-MM-dd")))
+
+
 def _trim_all(df: DataFrame, cols: list[str]) -> DataFrame:
     for c in cols:
         df = df.withColumn(c, F.trim(F.col(c)))
@@ -71,14 +76,14 @@ def build_sales(bronze: DataFrame) -> tuple[DataFrame, DataFrame]:
     text_cols = [c for c in bronze.columns if not c.startswith("_")]
     df = _trim_all(bronze, text_cols)
     typed = (df
-             .withColumn("transaction_date", F.to_date("transaction_date", "yyyy-MM-dd"))
-             .withColumn("is_return", F.col("is_return").cast("int") == 1)
+             .withColumn("transaction_date", _date("transaction_date"))
+             .withColumn("is_return", F.col("is_return").try_cast("int") == 1)
              .withColumn("return_reason", F.when(F.col("return_reason") != "", F.col("return_reason")))
-             .withColumn("qty_sold_num", F.col("qty_sold").cast("double"))
-             .withColumn("qty_sold", F.col("qty_sold_num").cast("int"))
-             .withColumn("sales_amount", F.col("sales_amount").cast(MONEY))
-             .withColumn("cogs", F.col("cogs").cast(MONEY))
-             .withColumn("transaction_count", F.col("number_of_transactions").cast("int"))
+             .withColumn("qty_sold_num", F.col("qty_sold").try_cast("double"))
+             .withColumn("qty_sold", F.col("qty_sold_num").try_cast("int"))
+             .withColumn("sales_amount", F.col("sales_amount").try_cast(MONEY))
+             .withColumn("cogs", F.col("cogs").try_cast(MONEY))
+             .withColumn("transaction_count", F.col("number_of_transactions").try_cast("int"))
              .drop("number_of_transactions"))
     rules = {
         "date_parse": F.col("transaction_date").isNotNull(),
@@ -117,14 +122,14 @@ def build_inventory(bronze: DataFrame) -> tuple[DataFrame, DataFrame]:
     df = _trim_all(bronze, text_cols)
     typed = (df
              .withColumn("is_open_interval", F.col("end_date") == OPEN_END_SENTINEL)
-             .withColumn("valid_from", F.to_date("start_date", "yyyy-MM-dd"))
+             .withColumn("valid_from", _date("start_date"))
              .withColumn("valid_to", F.when(F.col("end_date") != OPEN_END_SENTINEL,
-                                            F.to_date("end_date", "yyyy-MM-dd")))
-             .withColumn("qty_on_hand", F.col("qty_on_hand").cast("int"))
-             .withColumn("stocks_selling_amount", F.col("stocks_selling_amount").cast(MONEY))
-             .withColumn("cost_of_stocks", F.col("cost_of_stocks").cast(MONEY))
-             .withColumn("src_unit_selling_price", F.col("stock_unit_selling_price").cast(MONEY))
-             .withColumn("src_unit_cost_price", F.col("stock_unit_cost_price").cast(MONEY)))
+                                            _date("end_date")))
+             .withColumn("qty_on_hand", F.col("qty_on_hand").try_cast("int"))
+             .withColumn("stocks_selling_amount", F.col("stocks_selling_amount").try_cast(MONEY))
+             .withColumn("cost_of_stocks", F.col("cost_of_stocks").try_cast(MONEY))
+             .withColumn("src_unit_selling_price", F.col("stock_unit_selling_price").try_cast(MONEY))
+             .withColumn("src_unit_cost_price", F.col("stock_unit_cost_price").try_cast(MONEY)))
     rules = {
         "date_parse": F.col("valid_from").isNotNull() & (F.col("is_open_interval") | F.col("valid_to").isNotNull()),
         "interval_order": F.col("is_open_interval") | F.coalesce(F.col("valid_to") >= F.col("valid_from"), F.lit(False)),

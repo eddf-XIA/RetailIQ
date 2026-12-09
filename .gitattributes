@@ -7,3 +7,5 @@
 *.pdf binary
 *.jar binary
 *.docx binary
+# Test fixtures are SHA-256 pinned: never normalise their bytes
+Scripts/tests/fixtures/*.csv -text
