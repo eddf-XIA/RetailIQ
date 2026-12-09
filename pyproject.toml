@@ -1,0 +1,40 @@
+[project]
+name = "retailiq"
+version = "1.0.0"
+description = "RetailIQ Data Platform: retail demand forecasting and inventory planning"
+requires-python = ">=3.13,<3.14"
+authors = [{ name = "RetailIQ Analytics (Byron Xia, Alex Mao, Guozheng Wang)" }]
+
+[tool.setuptools.packages.find]
+where = ["Scripts"]
+include = ["retailiq*"]
+
+[tool.pytest.ini_options]
+testpaths = ["Scripts/tests"]
+pythonpath = ["Scripts", "BI"]
+markers = [
+    "spark: requires a local Spark + Delta runtime (Java 17+)",
+    "postgres: requires a reachable PostgreSQL instance (RETAILIQ_PG_* settings)",
+    "lakehouse: requires materialized Gold Delta tables from a full pipeline run",
+]
+addopts = "-ra --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+extend-exclude = ["Scripts/tools/winfs/build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PL"]
+ignore = [
+    "PLR0913",  # pipeline step signatures carry explicit configuration
+    "PLR2004",  # data-quality thresholds are documented inline
+    "PLR0915",
+    "PLR0912",
+    "S608",     # SQL is composed from allow-listed identifiers, never user input
+]
+
+[tool.ruff.lint.per-file-ignores]
+"Scripts/tests/**" = ["S101", "PLR2004", "S311"]
+"Scripts/verification/**" = ["S101"]

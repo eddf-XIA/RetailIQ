@@ -1,0 +1,56 @@
+# --- Data (never committed: retrieved from Mendeley Data with checksum verification) ---
+data/*
+!data/README.md
+*.csv
+*.csv.gz
+!Scripts/tests/fixtures/*.csv
+
+# --- Secrets and local environment ---
+.env
+.env.*
+!.env.example
+Docker/secrets/*
+!Docker/secrets/README.md
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+.gcloud/
+
+# --- Terraform ---
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+terraform.tfvars
+!terraform.tfvars.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+build/
+dist/
+
+# --- Spark / Java ---
+spark-warehouse/
+metastore_db/
+derby.log
+Scripts/tools/winfs/build/
+
+# --- Local runtime state ---
+.local/
+logs/
+*.log
+.streamlit/secrets.toml
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+~$*

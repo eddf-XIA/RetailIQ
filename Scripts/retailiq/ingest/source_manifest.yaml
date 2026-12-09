@@ -1,0 +1,31 @@
+# Pinned source contract for the RetailIQ Data Platform.
+# Values were read from the Mendeley Data public API on 2026-12-09:
+#   https://data.mendeley.com/public-api/datasets/27x8mjm8k4
+# Any upstream change to file content is detected by SHA-256 comparison and stops ingestion.
+dataset:
+  id: 27x8mjm8k4
+  version: 1
+  title: Retail Transactions and Stocks Data
+  doi: 10.17632/27x8mjm8k4.1
+  contributor: Jimmy Smith
+  publisher: Mendeley Data
+  published: "2026-04-27"
+  license: CC BY 4.0
+  license_url: http://creativecommons.org/licenses/by/4.0
+  landing_page: https://data.mendeley.com/datasets/27x8mjm8k4/1
+  api_files_url: https://data.mendeley.com/public-api/datasets/27x8mjm8k4/files?folder_id=root&version=1
+files:
+  - name: retail_sales_ml_apl.csv
+    entity: sales
+    mendeley_file_id: 0f2e12a6-6110-4bda-b343-63a76234fa02
+    bytes: 39072489
+    sha256: da4763939baed1f46bfca7e893f9512a0294544494b1e794e5b8f2c59efbd2a1
+    expected_rows: 125751
+    expected_columns: 17
+  - name: retail_inventory_ml_apl.csv
+    entity: inventory
+    mendeley_file_id: 6cdf316b-453e-482d-a9df-142262cfc6f6
+    bytes: 99994250
+    sha256: c765678a26c2d024e8300b8f5b4a67cb2e2bde6e24213f202914557d000ce37d
+    expected_rows: 284755
+    expected_columns: 18

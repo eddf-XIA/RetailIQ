@@ -1,0 +1,9 @@
+# RetailIQ executive dashboard. Reads Gold Delta tables with delta-rs (no JVM) and
+# runs analytical SQL in-process with DuckDB.
+streamlit==1.68.0
+plotly==6.7.0
+pandas==2.3.3
+numpy==2.3.5
+pyarrow==23.0.1
+deltalake==1.7.0
+duckdb==1.4.4
