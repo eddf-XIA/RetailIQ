@@ -53,6 +53,7 @@ def run(steps: list[str]) -> dict:
     manifest = None
     profile_stats = None
     spark = None
+    status = "failed"
     try:
         if "acquire" in steps:
             from retailiq.ingest.acquire import acquire
@@ -103,10 +104,11 @@ def run(steps: list[str]) -> dict:
             from retailiq.lakehouse import reconcile
             with timed_step(LOGGER, "reconcile") as info:
                 info.update(reconcile.run(spark, settings, manifest))
+        status = "completed"
     finally:
         if spark is not None:
             from retailiq.lakehouse import ops
-            ops.record_run(spark, settings, RUN_ID, steps)
+            ops.record_run(spark, settings, RUN_ID, steps, status)
             spark.stop()
     log(LOGGER, "Pipeline run finished", steps=steps)
     return results
