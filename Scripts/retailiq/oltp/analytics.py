@@ -19,8 +19,9 @@ from retailiq.oltp.load import SQL_DIR, connect
 from retailiq.pipeline import load_env_file
 
 
-def parse_queries() -> list[tuple[str, str, str]]:
-    text = (SQL_DIR / "20_analytics_examples.sql").read_text(encoding="utf-8")
+def parse_queries(sql_file: Path | None = None) -> list[tuple[str, str, str]]:
+    """Split a SQL file into (name, business question, statement) on "-- @query name: question" markers."""
+    text = (sql_file or SQL_DIR / "20_analytics_examples.sql").read_text(encoding="utf-8")
     pattern = re.compile(r"^-- @query (\w+): (.+)$", re.MULTILINE)
     marks = list(pattern.finditer(text))
     out = []

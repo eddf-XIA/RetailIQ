@@ -12,6 +12,7 @@ oltp       PostgreSQL normalized load (transactional, idempotent)
 lakehouse  Spark + Delta Lake Bronze -> Silver -> Gold (MERGE-based, idempotent)
 forecast   demand forecasting backtest + forward forecasts -> Gold Delta tables
 reconcile  cross-layer reconciliation (source vs PostgreSQL vs Bronze/Silver/Gold) -> ops tables
+eda        exploratory analysis report and figures (source files + Gold weekly mart)
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from pathlib import Path
 from retailiq.config import load_settings
 from retailiq.logging_utils import RUN_ID, configure_logging, get_logger, log, timed_step
 
-STEPS = ("acquire", "profile", "oltp", "lakehouse", "forecast", "reconcile")
+STEPS = ("acquire", "profile", "oltp", "lakehouse", "forecast", "reconcile", "eda")
 LOGGER = get_logger("pipeline")
 
 
@@ -104,6 +105,10 @@ def run(steps: list[str]) -> dict:
             from retailiq.lakehouse import reconcile
             with timed_step(LOGGER, "reconcile") as info:
                 info.update(reconcile.run(spark, settings, manifest))
+        if "eda" in steps:
+            from retailiq.quality import eda
+            with timed_step(LOGGER, "eda") as info:
+                info.update(eda.run(settings))
         status = "completed"
     finally:
         if spark is not None:
