@@ -59,9 +59,23 @@ def load_inputs(spark: SparkSession, settings: Settings) -> tuple[pd.DataFrame, 
     return feats, weekly_cal, weekly
 
 
-def empirical_intervals(backtest: pd.DataFrame, champion: str) -> pd.DataFrame:
+VOLUME_BUCKETS = 5
+
+
+def empirical_intervals(backtest: pd.DataFrame, champion: str) -> tuple[pd.DataFrame, np.ndarray]:
+    """Residual quantiles by horizon and forecast-volume quintile.
+
+    Error spread grows with series volume, so pooling all series would give small series
+    absurdly wide intervals and large series too-narrow ones. Returns the quantile table
+    and the bucket edges used to assign future forecasts to a bucket.
+    """
     r = backtest[backtest["model"] == champion].assign(resid=lambda d: d["actual"] - d["forecast"])
-    return r.groupby("horizon")["resid"].quantile([0.1, 0.9]).unstack().rename(columns={0.1: "q10", 0.9: "q90"})
+    _, edges = pd.qcut(r["forecast"], VOLUME_BUCKETS, retbins=True, duplicates="drop")
+    edges[0], edges[-1] = -np.inf, np.inf
+    r["bucket"] = pd.cut(r["forecast"], edges, labels=False)
+    q = (r.groupby(["horizon", "bucket"])["resid"].quantile([0.1, 0.9]).unstack()
+         .rename(columns={0.1: "q10", 0.9: "q90"}))
+    return q, edges
 
 
 def replenishment(future: pd.DataFrame, weekly: pd.DataFrame, data_end: pd.Timestamp) -> pd.DataFrame:
@@ -124,8 +138,9 @@ def run(spark: SparkSession, settings: Settings) -> dict:
 
     # Forward forecasts from the last complete week, refit on all observable data.
     future, model = M.fit_final(examples, spec, last_complete)
-    q = empirical_intervals(backtest, champion)
-    future = future.join(q, on="horizon")
+    q, edges = empirical_intervals(backtest, champion)
+    future["bucket"] = pd.cut(future["forecast"], edges, labels=False)
+    future = future.join(q, on=["horizon", "bucket"]).drop(columns=["bucket"])
     future["lo80"] = np.clip(future["forecast"] + future["q10"], 0, None)
     future["hi80"] = np.clip(future["forecast"] + future["q90"], 0, None)
     future = future.drop(columns=["q10", "q90"])

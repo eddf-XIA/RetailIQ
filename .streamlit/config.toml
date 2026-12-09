@@ -1,0 +1,21 @@
+[server]
+headless = true
+# Local runs bind to loopback only; containers override with --server.address=0.0.0.0
+address = "localhost"
+port = 8501
+enableXsrfProtection = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#315BCD"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6F8"
+textColor = "#202124"
+font = "sans serif"
