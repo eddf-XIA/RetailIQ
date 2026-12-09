@@ -21,9 +21,15 @@ def read(spark: SparkSession, settings: Settings, layer: str, table: str) -> Dat
 
 
 def overwrite(df: DataFrame, table_path: str, partition_by: list[str] | None = None,
-              replace_where: str | None = None, description: str | None = None) -> None:
-    """Deterministic full or partition-scoped overwrite (idempotent on rerun)."""
-    writer = df.write.format("delta").mode("overwrite").option("overwriteSchema", "false")
+              replace_where: str | None = None, description: str | None = None,
+              replace_schema: bool = False) -> None:
+    """Deterministic full or partition-scoped overwrite (idempotent on rerun).
+
+    Schema enforcement stays on by default. ``replace_schema`` is used only for fully
+    recomputed derived outputs (forecast tables), never for Bronze/Silver/Gold facts.
+    """
+    writer = (df.write.format("delta").mode("overwrite")
+              .option("overwriteSchema", "true" if replace_schema else "false"))
     if replace_where:
         writer = writer.option("replaceWhere", replace_where)
     if partition_by:
