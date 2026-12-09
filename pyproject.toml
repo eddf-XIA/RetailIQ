@@ -21,7 +21,7 @@ addopts = "-ra --strict-markers"
 filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 target-version = "py313"
 extend-exclude = ["Scripts/tools/winfs/build"]
 
@@ -33,8 +33,13 @@ ignore = [
     "PLR0915",
     "PLR0912",
     "S608",     # SQL is composed from allow-listed identifiers, never user input
+    "PLC0415",  # deliberate lazy imports keep Spark/dashboard runtimes free of optional dependencies
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "Scripts/tests/**" = ["S101", "PLR2004", "S311"]
 "Scripts/verification/**" = ["S101"]
+"Scripts/tools/**" = ["S603", "S607"]  # developer tools invoke fixed local binaries
+# Report renderers hold long Markdown prose lines; code in them is formatter-wrapped.
+"Scripts/retailiq/quality/profiling.py" = ["E501"]
+"Scripts/retailiq/forecasting/report.py" = ["E501"]

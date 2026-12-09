@@ -7,7 +7,6 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
-
 from retailiq.forecasting import models as M
 from retailiq.lakehouse import calendar
 
@@ -22,13 +21,20 @@ def test_us_retail_calendar():
 
 
 def test_dim_date_attributes():
-    d = calendar.build_dim_date(date(2025, 11, 24), date(2025, 12, 31), {date(2025, 11, 24)},
-                                coverage_start=date(2025, 11, 24), coverage_end=date(2025, 11, 30))
+    d = calendar.build_dim_date(
+        date(2025, 11, 24),
+        date(2025, 12, 31),
+        {date(2025, 11, 24)},
+        coverage_start=date(2025, 11, 24),
+        coverage_end=date(2025, 11, 30),
+    )
     row = d.set_index("calendar_date").loc[date(2025, 11, 27)]
     assert row["is_planned_closure"] and row["week_start"] == date(2025, 11, 24)
     assert row["date_key"] == 20251127 and row["day_of_week"] == 4
-    assert d.set_index("calendar_date").loc[date(2025, 12, 5), "is_in_data_coverage"] is False or \
-        not d.set_index("calendar_date").loc[date(2025, 12, 5), "is_in_data_coverage"]
+    assert (
+        d.set_index("calendar_date").loc[date(2025, 12, 5), "is_in_data_coverage"] is False
+        or not d.set_index("calendar_date").loc[date(2025, 12, 5), "is_in_data_coverage"]
+    )
     weekly = calendar.weekly_calendar_features(d)
     bf = weekly.set_index("week_start").loc[date(2025, 11, 24)]
     assert bf["is_black_friday_week"] and bf["n_planned_closure_days"] == 1
@@ -41,16 +47,27 @@ def _features(n_weeks: int = 30, n_series: int = 4, seed: int = 0) -> tuple[pd.D
     for s in range(n_series):
         y = rng.poisson(20 + 5 * s, n_weeks).astype(float)
         for t, w in enumerate(weeks):
-            r = {"origin_week": w, "store": f"STR-10{s:02d}", "division": ["Scholar Footwear", "Femme Footwear"][s % 2],
-                 "weeks_of_history": t + 1}
+            r = {
+                "origin_week": w,
+                "store": f"STR-10{s:02d}",
+                "division": ["Scholar Footwear", "Femme Footwear"][s % 2],
+                "weeks_of_history": t + 1,
+            }
             for k in range(4):
                 r[f"units_lag_{k}"] = y[t - k] if t - k >= 0 else np.nan
-            r["units_roll_mean_4"] = y[max(0, t - 3):t + 1].mean()
-            r["units_roll_mean_8"] = y[max(0, t - 7):t + 1].mean()
-            r["units_roll_std_8"] = y[max(0, t - 7):t + 1].std(ddof=1) if t else np.nan
-            r["units_roll_max_8"] = y[max(0, t - 7):t + 1].max()
-            for c in ("chain_division_units_lag_0", "chain_division_roll_mean_4", "store_total_units_lag_0",
-                      "returns_lag_0", "discounted_share_lag_0", "avg_unit_price_lag_0", *M.INVENTORY_FEATURES):
+            r["units_roll_mean_4"] = y[max(0, t - 3) : t + 1].mean()
+            r["units_roll_mean_8"] = y[max(0, t - 7) : t + 1].mean()
+            r["units_roll_std_8"] = y[max(0, t - 7) : t + 1].std(ddof=1) if t else np.nan
+            r["units_roll_max_8"] = y[max(0, t - 7) : t + 1].max()
+            for c in (
+                "chain_division_units_lag_0",
+                "chain_division_roll_mean_4",
+                "store_total_units_lag_0",
+                "returns_lag_0",
+                "discounted_share_lag_0",
+                "avg_unit_price_lag_0",
+                *M.INVENTORY_FEATURES,
+            ):
                 r[c] = float(rng.random())
             for h in M.HORIZONS:
                 r[f"y_lead_{h}"] = y[t + h] if t + h < n_weeks else np.nan

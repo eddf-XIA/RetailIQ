@@ -65,8 +65,22 @@ def timed_step(logger: logging.Logger, step: str, **fields: object) -> Iterator[
     try:
         yield info
     except Exception:
-        log(logger, f"{step} failed", logging.ERROR, step=step, event="failed",
-            seconds=round(time.perf_counter() - start, 2), **fields)
+        log(
+            logger,
+            f"{step} failed",
+            logging.ERROR,
+            step=step,
+            event="failed",
+            seconds=round(time.perf_counter() - start, 2),
+            **fields,
+        )
         raise
-    log(logger, f"{step} finished", step=step, event="finish",
-        seconds=round(time.perf_counter() - start, 2), **fields, **info)
+    log(
+        logger,
+        f"{step} finished",
+        step=step,
+        event="finish",
+        seconds=round(time.perf_counter() - start, 2),
+        **fields,
+        **info,
+    )

@@ -64,10 +64,14 @@ def _quarantine(df: DataFrame, entity: str, rules: dict[str, F.Column]) -> tuple
     """Split rows into (valid, quarantined). A row is quarantined if any hard rule fails."""
     failed = F.concat_ws(",", *[F.when(~cond, F.lit(name)) for name, cond in rules.items()])
     tagged = df.withColumn("_failed_rules", failed)
-    bad = (tagged.where(F.col("_failed_rules") != "")
-           .select(F.lit(entity).alias("entity"), "_batch_id", "_source_file", "_source_row_number",
-                   F.col("_failed_rules").alias("failed_rules"),
-                   F.to_json(F.struct(*[c for c in df.columns if not c.startswith("_")])).alias("record_json")))
+    bad = tagged.where(F.col("_failed_rules") != "").select(
+        F.lit(entity).alias("entity"),
+        "_batch_id",
+        "_source_file",
+        "_source_row_number",
+        F.col("_failed_rules").alias("failed_rules"),
+        F.to_json(F.struct(*[c for c in df.columns if not c.startswith("_")])).alias("record_json"),
+    )
     good = tagged.where(F.col("_failed_rules") == "").drop("_failed_rules")
     return good, bad
 
@@ -75,110 +79,208 @@ def _quarantine(df: DataFrame, entity: str, rules: dict[str, F.Column]) -> tuple
 def build_sales(bronze: DataFrame) -> tuple[DataFrame, DataFrame]:
     text_cols = [c for c in bronze.columns if not c.startswith("_")]
     df = _trim_all(bronze, text_cols)
-    typed = (df
-             .withColumn("transaction_date", _date("transaction_date"))
-             .withColumn("is_return", F.col("is_return").try_cast("int") == 1)
-             .withColumn("return_reason", F.when(F.col("return_reason") != "", F.col("return_reason")))
-             .withColumn("qty_sold_num", F.col("qty_sold").try_cast("double"))
-             .withColumn("qty_sold", F.col("qty_sold_num").try_cast("int"))
-             .withColumn("sales_amount", F.col("sales_amount").try_cast(MONEY))
-             .withColumn("cogs", F.col("cogs").try_cast(MONEY))
-             .withColumn("transaction_count", F.col("number_of_transactions").try_cast("int"))
-             .drop("number_of_transactions"))
+    typed = (
+        df.withColumn("transaction_date", _date("transaction_date"))
+        .withColumn("is_return", F.col("is_return").try_cast("int") == 1)
+        .withColumn("return_reason", F.when(F.col("return_reason") != "", F.col("return_reason")))
+        .withColumn("qty_sold_num", F.col("qty_sold").try_cast("double"))
+        .withColumn("qty_sold", F.col("qty_sold_num").try_cast("int"))
+        .withColumn("sales_amount", F.col("sales_amount").try_cast(MONEY))
+        .withColumn("cogs", F.col("cogs").try_cast(MONEY))
+        .withColumn("transaction_count", F.col("number_of_transactions").try_cast("int"))
+        .drop("number_of_transactions")
+    )
     rules = {
         "date_parse": F.col("transaction_date").isNotNull(),
         "keys_present": F.col("store").isNotNull() & F.col("product_no").isNotNull(),
         "sales_type_domain": F.col("sales_type").isin(*PRICE_STATUSES),
         "numeric_parse": F.col("qty_sold").isNotNull() & F.col("sales_amount").isNotNull() & F.col("cogs").isNotNull(),
         "integral_units": F.coalesce(F.col("qty_sold_num") == F.col("qty_sold"), F.lit(False)),
-        "return_sign": F.coalesce((F.col("is_return") & (F.col("qty_sold") < 0))
-                                  | (~F.col("is_return") & (F.col("qty_sold") >= 0)), F.lit(False)),
+        "return_sign": F.coalesce(
+            (F.col("is_return") & (F.col("qty_sold") < 0)) | (~F.col("is_return") & (F.col("qty_sold") >= 0)),
+            F.lit(False),
+        ),
         "transactions_ge_1": F.coalesce(F.col("transaction_count") >= 1, F.lit(False)),
     }
     good, bad = _quarantine(typed, "sales", rules)
-    silver = (_dedupe(good.drop("qty_sold_num"), SALES_KEY)
-              .withColumn("gross_units", F.when(~F.col("is_return"), F.col("qty_sold")).otherwise(0))
-              .withColumn("return_units", F.when(F.col("is_return"), -F.col("qty_sold")).otherwise(0))
-              .withColumn("gross_margin", (F.col("sales_amount") - F.col("cogs")).cast(MONEY))
-              .withColumn("is_discounted", F.col("sales_type") != "Full Price")
-              .withColumn("is_zero_quantity", ~F.col("is_return") & (F.col("qty_sold") == 0))
-              .withColumn("is_zero_value", ~F.col("is_return") & (F.col("qty_sold") > 0) & (F.col("sales_amount") == 0))
-              .withColumn("is_below_cost", ~F.col("is_return") & (F.col("cogs") > F.col("sales_amount")))
-              .withColumn("transaction_month", F.date_format("transaction_date", "yyyy-MM")))
-    payload = ["qty_sold", "sales_amount", "cogs", "transaction_count", "return_reason", "supplier",
-               "product_description", "product_division", "product_category", "product_subcategory",
-               "product_segment"]
+    silver = (
+        _dedupe(good.drop("qty_sold_num"), SALES_KEY)
+        .withColumn("gross_units", F.when(~F.col("is_return"), F.col("qty_sold")).otherwise(0))
+        .withColumn("return_units", F.when(F.col("is_return"), -F.col("qty_sold")).otherwise(0))
+        .withColumn("gross_margin", (F.col("sales_amount") - F.col("cogs")).cast(MONEY))
+        .withColumn("is_discounted", F.col("sales_type") != "Full Price")
+        .withColumn("is_zero_quantity", ~F.col("is_return") & (F.col("qty_sold") == 0))
+        .withColumn("is_zero_value", ~F.col("is_return") & (F.col("qty_sold") > 0) & (F.col("sales_amount") == 0))
+        .withColumn("is_below_cost", ~F.col("is_return") & (F.col("cogs") > F.col("sales_amount")))
+        .withColumn("transaction_month", F.date_format("transaction_date", "yyyy-MM"))
+    )
+    payload = [
+        "qty_sold",
+        "sales_amount",
+        "cogs",
+        "transaction_count",
+        "return_reason",
+        "supplier",
+        "product_description",
+        "product_division",
+        "product_category",
+        "product_subcategory",
+        "product_segment",
+    ]
     silver = silver.withColumn("_record_hash", _hash(payload))
-    columns = [*SALES_KEY, "return_reason", "supplier", "product_description", "product_division",
-               "product_category", "product_subcategory", "product_segment", "qty_sold", "gross_units",
-               "return_units", "sales_amount", "cogs", "gross_margin", "transaction_count", "is_discounted",
-               "is_zero_quantity", "is_zero_value", "is_below_cost", "transaction_month", *LINEAGE,
-               "_ingested_at", "_record_hash"]
+    columns = [
+        *SALES_KEY,
+        "return_reason",
+        "supplier",
+        "product_description",
+        "product_division",
+        "product_category",
+        "product_subcategory",
+        "product_segment",
+        "qty_sold",
+        "gross_units",
+        "return_units",
+        "sales_amount",
+        "cogs",
+        "gross_margin",
+        "transaction_count",
+        "is_discounted",
+        "is_zero_quantity",
+        "is_zero_value",
+        "is_below_cost",
+        "transaction_month",
+        *LINEAGE,
+        "_ingested_at",
+        "_record_hash",
+    ]
     return silver.select(*columns), bad
 
 
 def build_inventory(bronze: DataFrame) -> tuple[DataFrame, DataFrame]:
     text_cols = [c for c in bronze.columns if not c.startswith("_")]
     df = _trim_all(bronze, text_cols)
-    typed = (df
-             .withColumn("is_open_interval", F.col("end_date") == OPEN_END_SENTINEL)
-             .withColumn("valid_from", _date("start_date"))
-             .withColumn("valid_to", F.when(F.col("end_date") != OPEN_END_SENTINEL,
-                                            _date("end_date")))
-             .withColumn("qty_on_hand", F.col("qty_on_hand").try_cast("int"))
-             .withColumn("stocks_selling_amount", F.col("stocks_selling_amount").try_cast(MONEY))
-             .withColumn("cost_of_stocks", F.col("cost_of_stocks").try_cast(MONEY))
-             .withColumn("src_unit_selling_price", F.col("stock_unit_selling_price").try_cast(MONEY))
-             .withColumn("src_unit_cost_price", F.col("stock_unit_cost_price").try_cast(MONEY)))
+    typed = (
+        df.withColumn("is_open_interval", F.col("end_date") == OPEN_END_SENTINEL)
+        .withColumn("valid_from", _date("start_date"))
+        .withColumn("valid_to", F.when(F.col("end_date") != OPEN_END_SENTINEL, _date("end_date")))
+        .withColumn("qty_on_hand", F.col("qty_on_hand").try_cast("int"))
+        .withColumn("stocks_selling_amount", F.col("stocks_selling_amount").try_cast(MONEY))
+        .withColumn("cost_of_stocks", F.col("cost_of_stocks").try_cast(MONEY))
+        .withColumn("src_unit_selling_price", F.col("stock_unit_selling_price").try_cast(MONEY))
+        .withColumn("src_unit_cost_price", F.col("stock_unit_cost_price").try_cast(MONEY))
+    )
     rules = {
         "date_parse": F.col("valid_from").isNotNull() & (F.col("is_open_interval") | F.col("valid_to").isNotNull()),
-        "interval_order": F.col("is_open_interval") | F.coalesce(F.col("valid_to") >= F.col("valid_from"), F.lit(False)),
+        "interval_order": F.col("is_open_interval")
+        | F.coalesce(F.col("valid_to") >= F.col("valid_from"), F.lit(False)),
         "keys_present": F.col("store").isNotNull() & F.col("product_no").isNotNull(),
         "status_domain": F.col("stock_status").isin(*PRICE_STATUSES),
         "numeric_parse": F.col("qty_on_hand").isNotNull() & F.col("src_unit_selling_price").isNotNull(),
     }
     good, bad = _quarantine(typed, "inventory", rules)
-    not_valued = (F.col("qty_on_hand") == 0) & (F.col("src_unit_selling_price") == 0) & (F.col("src_unit_cost_price") == 0)
+    not_valued = (
+        (F.col("qty_on_hand") == 0) & (F.col("src_unit_selling_price") == 0) & (F.col("src_unit_cost_price") == 0)
+    )
     residual = (F.col("qty_on_hand") == 0) & (F.col("cost_of_stocks") != 0)
-    silver = (_dedupe(good, INVENTORY_KEY)
-              .withColumn("is_not_valued", not_valued)
-              .withColumn("unit_selling_price", F.when(~not_valued, F.col("src_unit_selling_price")))
-              .withColumn("unit_cost_price", F.when(~not_valued, F.col("src_unit_cost_price")))
-              .withColumn("is_negative_on_hand", F.col("qty_on_hand") < 0)
-              .withColumn("available_units", F.greatest(F.col("qty_on_hand"), F.lit(0)))
-              .withColumn("has_residual_cost", residual)
-              .withColumn("has_cost_anomaly", residual | (F.col("src_unit_cost_price") < 0))
-              .withColumn("is_discounted_status", F.col("stock_status") != "Full Price"))
-    payload = ["valid_to", "is_open_interval", "stock_status", "qty_on_hand", "stocks_selling_amount",
-               "cost_of_stocks", "src_unit_selling_price", "src_unit_cost_price", "store_type", "supplier",
-               "product_description", "product_division", "product_category", "product_subcategory",
-               "product_segment"]
+    silver = (
+        _dedupe(good, INVENTORY_KEY)
+        .withColumn("is_not_valued", not_valued)
+        .withColumn("unit_selling_price", F.when(~not_valued, F.col("src_unit_selling_price")))
+        .withColumn("unit_cost_price", F.when(~not_valued, F.col("src_unit_cost_price")))
+        .withColumn("is_negative_on_hand", F.col("qty_on_hand") < 0)
+        .withColumn("available_units", F.greatest(F.col("qty_on_hand"), F.lit(0)))
+        .withColumn("has_residual_cost", residual)
+        .withColumn("has_cost_anomaly", residual | (F.col("src_unit_cost_price") < 0))
+        .withColumn("is_discounted_status", F.col("stock_status") != "Full Price")
+    )
+    payload = [
+        "valid_to",
+        "is_open_interval",
+        "stock_status",
+        "qty_on_hand",
+        "stocks_selling_amount",
+        "cost_of_stocks",
+        "src_unit_selling_price",
+        "src_unit_cost_price",
+        "store_type",
+        "supplier",
+        "product_description",
+        "product_division",
+        "product_category",
+        "product_subcategory",
+        "product_segment",
+    ]
     silver = silver.withColumn("_record_hash", _hash(payload))
-    columns = [*INVENTORY_KEY, "valid_to", "is_open_interval", "stock_status", "is_discounted_status",
-               "store_type", "supplier", "product_description", "product_division", "product_category",
-               "product_subcategory", "product_segment", "qty_on_hand", "available_units", "is_negative_on_hand",
-               "stocks_selling_amount", "cost_of_stocks", "unit_selling_price", "unit_cost_price",
-               "src_unit_selling_price", "src_unit_cost_price", "is_not_valued", "has_residual_cost",
-               "has_cost_anomaly", *LINEAGE, "_ingested_at", "_record_hash"]
+    columns = [
+        *INVENTORY_KEY,
+        "valid_to",
+        "is_open_interval",
+        "stock_status",
+        "is_discounted_status",
+        "store_type",
+        "supplier",
+        "product_description",
+        "product_division",
+        "product_category",
+        "product_subcategory",
+        "product_segment",
+        "qty_on_hand",
+        "available_units",
+        "is_negative_on_hand",
+        "stocks_selling_amount",
+        "cost_of_stocks",
+        "unit_selling_price",
+        "unit_cost_price",
+        "src_unit_selling_price",
+        "src_unit_cost_price",
+        "is_not_valued",
+        "has_residual_cost",
+        "has_cost_anomaly",
+        *LINEAGE,
+        "_ingested_at",
+        "_record_hash",
+    ]
     return silver.select(*columns), bad
 
 
 def build_product(sales: DataFrame, inventory: DataFrame) -> DataFrame:
-    cols = ["product_no", "product_description", "product_division", "product_category",
-            "product_subcategory", "product_segment", "supplier"]
-    first_seen = (sales.groupBy("product_no").agg(F.min("transaction_date").alias("d"))
-                  .unionByName(inventory.groupBy("product_no").agg(F.min("valid_from").alias("d")))
-                  .groupBy("product_no").agg(F.min("d").alias("first_observed_date")))
+    cols = [
+        "product_no",
+        "product_description",
+        "product_division",
+        "product_category",
+        "product_subcategory",
+        "product_segment",
+        "supplier",
+    ]
+    first_seen = (
+        sales.groupBy("product_no")
+        .agg(F.min("transaction_date").alias("d"))
+        .unionByName(inventory.groupBy("product_no").agg(F.min("valid_from").alias("d")))
+        .groupBy("product_no")
+        .agg(F.min("d").alias("first_observed_date"))
+    )
     union = sales.select(*cols, "_batch_id").unionByName(inventory.select(*cols, "_batch_id"))
-    product = (_dedupe_simple(union, ["product_no"])
-               .withColumn("segment_code", F.split("product_segment", " ").getItem(0))
-               .withColumn("segment_label", F.expr("substring(product_segment, length(split(product_segment, ' ')[0]) + 2)"))
-               .withColumn("style_reference_code", F.split("product_description", " ").getItem(0))
-               .join(first_seen, "product_no"))
-    attrs = ["product_description", "style_reference_code", "segment_code", "segment_label",
-             "product_subcategory", "product_category", "product_division", "supplier"]
+    product = (
+        _dedupe_simple(union, ["product_no"])
+        .withColumn("segment_code", F.split("product_segment", " ").getItem(0))
+        .withColumn("segment_label", F.expr("substring(product_segment, length(split(product_segment, ' ')[0]) + 2)"))
+        .withColumn("style_reference_code", F.split("product_description", " ").getItem(0))
+        .join(first_seen, "product_no")
+    )
+    attrs = [
+        "product_description",
+        "style_reference_code",
+        "segment_code",
+        "segment_label",
+        "product_subcategory",
+        "product_category",
+        "product_division",
+        "supplier",
+    ]
     return product.select("product_no", *attrs, "first_observed_date", "_batch_id").withColumn(
-        "_record_hash", _hash(attrs))
+        "_record_hash", _hash(attrs)
+    )
 
 
 def _dedupe_simple(df: DataFrame, keys: list[str]) -> DataFrame:
@@ -188,11 +290,13 @@ def _dedupe_simple(df: DataFrame, keys: list[str]) -> DataFrame:
 
 def build_store(sales: DataFrame, inventory: DataFrame) -> DataFrame:
     fmt = inventory.groupBy("store").agg(F.max("store_type").alias("store_format"))
-    span = (sales.groupBy("store").agg(F.min("transaction_date").alias("first_sale_date"),
-                                       F.max("transaction_date").alias("last_sale_date"),
-                                       F.max("sales_channel").alias("sales_channel")))
-    stores = (sales.select("store", "_batch_id").unionByName(inventory.select("store", "_batch_id")))
-    out = (_dedupe_simple(stores, ["store"]).join(fmt, "store", "left").join(span, "store", "left"))
+    span = sales.groupBy("store").agg(
+        F.min("transaction_date").alias("first_sale_date"),
+        F.max("transaction_date").alias("last_sale_date"),
+        F.max("sales_channel").alias("sales_channel"),
+    )
+    stores = sales.select("store", "_batch_id").unionByName(inventory.select("store", "_batch_id"))
+    out = _dedupe_simple(stores, ["store"]).join(fmt, "store", "left").join(span, "store", "left")
     return out.withColumn("_record_hash", _hash(["store_format", "sales_channel"]))
 
 
@@ -204,26 +308,38 @@ def run(spark: SparkSession, settings: Settings, manifest: dict) -> dict:
     sales, bad_sales = build_sales(bronze_sales)
     inventory, bad_inv = build_inventory(bronze_inv)
     out: dict = {"batch_id": batch_id}
-    out["sales_line"] = delta_io.merge_upsert(spark, sales, delta_io.path(settings, "silver", "sales_line"),
-                                              SALES_KEY, partition_by=["transaction_month"])
-    out["inventory_state"] = delta_io.merge_upsert(spark, inventory,
-                                                   delta_io.path(settings, "silver", "inventory_state"), INVENTORY_KEY)
+    out["sales_line"] = delta_io.merge_upsert(
+        spark, sales, delta_io.path(settings, "silver", "sales_line"), SALES_KEY, partition_by=["transaction_month"]
+    )
+    out["inventory_state"] = delta_io.merge_upsert(
+        spark, inventory, delta_io.path(settings, "silver", "inventory_state"), INVENTORY_KEY
+    )
 
     all_sales = delta_io.read(spark, settings, "silver", "sales_line")
     all_inv = delta_io.read(spark, settings, "silver", "inventory_state")
-    out["product"] = delta_io.merge_upsert(spark, build_product(all_sales, all_inv),
-                                           delta_io.path(settings, "silver", "product"), ["product_no"])
-    out["store"] = delta_io.merge_upsert(spark, build_store(all_sales, all_inv),
-                                         delta_io.path(settings, "silver", "store"), ["store"])
+    out["product"] = delta_io.merge_upsert(
+        spark, build_product(all_sales, all_inv), delta_io.path(settings, "silver", "product"), ["product_no"]
+    )
+    out["store"] = delta_io.merge_upsert(
+        spark, build_store(all_sales, all_inv), delta_io.path(settings, "silver", "store"), ["store"]
+    )
 
     quarantine = bad_sales.unionByName(bad_inv)
     q_path = delta_io.path(settings, "silver", "quarantine")
     delta_io.overwrite(quarantine, q_path, replace_where=f"_batch_id = '{batch_id}'")
     out["quarantine_rows"] = quarantine.count()
 
-    counts = {t: delta_io.read(spark, settings, "silver", t).count()
-              for t in ("sales_line", "inventory_state", "product", "store")}
+    counts = {
+        t: delta_io.read(spark, settings, "silver", t).count()
+        for t in ("sales_line", "inventory_state", "product", "store")
+    }
     out["row_counts"] = counts
-    log(LOGGER, "Silver tables merged", batch_id=batch_id, counts=counts, quarantine=out["quarantine_rows"],
-        merges={k: v for k, v in out.items() if isinstance(v, dict) and "operation" in v})
+    log(
+        LOGGER,
+        "Silver tables merged",
+        batch_id=batch_id,
+        counts=counts,
+        quarantine=out["quarantine_rows"],
+        merges={k: v for k, v in out.items() if isinstance(v, dict) and "operation" in v},
+    )
     return out

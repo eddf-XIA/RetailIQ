@@ -40,8 +40,7 @@ def _local_jars(settings: Settings) -> list[str]:
     jars_dir = settings.spark_jars_dir or str(REPO_ROOT / ".local" / "jars")
     jars = sorted(glob.glob(os.path.join(jars_dir, "*.jar")))
     if not jars:
-        raise FileNotFoundError(
-            f"No Delta jars in {jars_dir}. Run `python Scripts/tools/fetch_jars.py` first.")
+        raise FileNotFoundError(f"No Delta jars in {jars_dir}. Run `python Scripts/tools/fetch_jars.py` first.")
     return jars
 
 
@@ -55,20 +54,27 @@ def get_spark(settings: Settings) -> SparkSession:
         jars = _local_jars(settings)
         if os.name == "nt":
             jars.append(str(WINFS_JAR))
-            builder = (builder
-                       .config("spark.hadoop.fs.file.impl", "edu.uchicago.retailiq.hadoop.WindowsLocalFileSystem")
-                       .config("spark.hadoop.fs.AbstractFileSystem.file.impl",
-                               "edu.uchicago.retailiq.hadoop.WindowsLocalFs")
-                       .config("spark.hadoop.fs.file.impl.disable.cache", "true"))
-        builder = (builder.master(settings.spark_master)
-                   .config("spark.driver.extraClassPath", os.pathsep.join(jars))
-                   .config("spark.driver.memory", settings.spark_driver_memory)
-                   .config("spark.sql.shuffle.partitions", os.environ.get("RETAILIQ_SHUFFLE_PARTITIONS", "16"))
-                   .config("spark.ui.enabled", "false")
-                   .config("spark.ui.showConsoleProgress", "false")
-                   .config("spark.sql.warehouse.dir", str(Path(settings.data_root, "spark-warehouse"))))
+            builder = (
+                builder.config("spark.hadoop.fs.file.impl", "edu.uchicago.retailiq.hadoop.WindowsLocalFileSystem")
+                .config("spark.hadoop.fs.AbstractFileSystem.file.impl", "edu.uchicago.retailiq.hadoop.WindowsLocalFs")
+                .config("spark.hadoop.fs.file.impl.disable.cache", "true")
+            )
+        builder = (
+            builder.master(settings.spark_master)
+            .config("spark.driver.extraClassPath", os.pathsep.join(jars))
+            .config("spark.driver.memory", settings.spark_driver_memory)
+            .config("spark.sql.shuffle.partitions", os.environ.get("RETAILIQ_SHUFFLE_PARTITIONS", "16"))
+            .config("spark.ui.enabled", "false")
+            .config("spark.ui.showConsoleProgress", "false")
+            .config("spark.sql.warehouse.dir", str(Path(settings.data_root, "spark-warehouse")))
+        )
     spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
-    log(LOGGER, "Spark session ready", version=spark.version, managed=settings.spark_managed,
-        master=spark.sparkContext.master)
+    log(
+        LOGGER,
+        "Spark session ready",
+        version=spark.version,
+        managed=settings.spark_managed,
+        master=spark.sparkContext.master,
+    )
     return spark

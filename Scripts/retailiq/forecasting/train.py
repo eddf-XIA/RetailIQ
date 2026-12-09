@@ -35,8 +35,12 @@ LOGGER = get_logger("forecast")
 WINDOW_WEEKS = 8
 # Planning thresholds in weeks of forecast cover. Lead times are not in the source data,
 # so these are configurable planning parameters, not measured values.
-COVER_BANDS = ((4, "Prioritize replenishment review"), (12, "Monitor"), (26, "Hold or reduce inbound"),
-               (float("inf"), "Markdown or transfer review"))
+COVER_BANDS = (
+    (4, "Prioritize replenishment review"),
+    (12, "Monitor"),
+    (26, "Hold or reduce inbound"),
+    (float("inf"), "Markdown or transfer review"),
+)
 MIN_WEEKLY_UNITS = 1.0  # below one forecast unit per week, cover ratios are not meaningful
 
 
@@ -73,30 +77,47 @@ def empirical_intervals(backtest: pd.DataFrame, champion: str) -> tuple[pd.DataF
     _, edges = pd.qcut(r["forecast"], VOLUME_BUCKETS, retbins=True, duplicates="drop")
     edges[0], edges[-1] = -np.inf, np.inf
     r["bucket"] = pd.cut(r["forecast"], edges, labels=False)
-    q = (r.groupby(["horizon", "bucket"])["resid"].quantile([0.1, 0.9]).unstack()
-         .rename(columns={0.1: "q10", 0.9: "q90"}))
+    q = (
+        r.groupby(["horizon", "bucket"])["resid"]
+        .quantile([0.1, 0.9])
+        .unstack()
+        .rename(columns={0.1: "q10", 0.9: "q90"})
+    )
     return q, edges
 
 
 def replenishment(future: pd.DataFrame, weekly: pd.DataFrame, data_end: pd.Timestamp) -> pd.DataFrame:
     last_week = weekly["week_start"].max()
-    position = weekly[weekly["week_start"] == last_week][["store", "division", "eow_available_units",
-                                                          "eow_available_retail_value", "eow_skus_in_stock"]]
-    recent = (weekly[weekly["is_complete_week"]].sort_values("week_start").groupby(["store", "division"]).tail(8)
-              .groupby(["store", "division"])["gross_units"].mean().rename("actual_weekly_units_8w"))
-    fc = (future.groupby(["store", "division"])
-          .agg(forecast_units_next_4w=("forecast", "sum"), forecast_weekly_units=("forecast", "mean"),
-               forecast_lo80_next_4w=("lo80", "sum"), forecast_hi80_next_4w=("hi80", "sum")))
+    position = weekly[weekly["week_start"] == last_week][
+        ["store", "division", "eow_available_units", "eow_available_retail_value", "eow_skus_in_stock"]
+    ]
+    recent = (
+        weekly[weekly["is_complete_week"]]
+        .sort_values("week_start")
+        .groupby(["store", "division"])
+        .tail(8)
+        .groupby(["store", "division"])["gross_units"]
+        .mean()
+        .rename("actual_weekly_units_8w")
+    )
+    fc = future.groupby(["store", "division"]).agg(
+        forecast_units_next_4w=("forecast", "sum"),
+        forecast_weekly_units=("forecast", "mean"),
+        forecast_lo80_next_4w=("lo80", "sum"),
+        forecast_hi80_next_4w=("hi80", "sum"),
+    )
     out = position.merge(fc, on=["store", "division"], how="outer").merge(recent, on=["store", "division"], how="left")
     out = out.fillna({"eow_available_units": 0, "eow_available_retail_value": 0})
-    out["weeks_of_cover_forecast"] = np.where(out["forecast_weekly_units"] > 0,
-                                              out["eow_available_units"] / out["forecast_weekly_units"], np.nan)
+    out["weeks_of_cover_forecast"] = np.where(
+        out["forecast_weekly_units"] > 0, out["eow_available_units"] / out["forecast_weekly_units"], np.nan
+    )
     out["units_short_vs_4w_forecast"] = np.maximum(out["forecast_units_next_4w"] - out["eow_available_units"], 0)
 
     def action(row: pd.Series) -> str:
         if not row["forecast_weekly_units"] >= MIN_WEEKLY_UNITS:
             return "Negligible forecast demand"
         return next(label for limit, label in COVER_BANDS if row["weeks_of_cover_forecast"] < limit)
+
     out["planning_action"] = out.apply(action, axis=1)
     out["as_of_date"] = data_end.date()
     out["eow_available_retail_value"] = out["eow_available_retail_value"].astype(float)
@@ -112,10 +133,13 @@ def run(spark: SparkSession, settings: Settings) -> dict:
     val_last = test_first - pd.Timedelta(weeks=1)
     val_first = val_last - pd.Timedelta(weeks=WINDOW_WEEKS - 1)
 
-    backtest = pd.concat([
-        M.rolling_origin_backtest(examples, "validation", val_first, val_last),
-        M.rolling_origin_backtest(examples, "test", test_first, last_complete),
-    ], ignore_index=True)
+    backtest = pd.concat(
+        [
+            M.rolling_origin_backtest(examples, "validation", val_first, val_last),
+            M.rolling_origin_backtest(examples, "test", test_first, last_complete),
+        ],
+        ignore_index=True,
+    )
     overall = M.metrics(backtest, ["window", "model"])
     val = overall[overall["window"] == "validation"].sort_values("wape")
     champion = val.iloc[0]["model"]
@@ -128,8 +152,9 @@ def run(spark: SparkSession, settings: Settings) -> dict:
         m["segment"] = m[cols[0]].astype(str) if cols else "all"
         breakdowns.append(m.drop(columns=cols))
     # Accuracy when store forecasts are summed to chain x division (aggregation benefit).
-    chain = (backtest.groupby(["window", "model", "target_week", "horizon", "division"], as_index=False)
-             [["actual", "forecast"]].sum())
+    chain = backtest.groupby(["window", "model", "target_week", "horizon", "division"], as_index=False)[
+        ["actual", "forecast"]
+    ].sum()
     cm = M.metrics(chain, ["window", "model", "division"]).assign(level="chain_division")
     cm["segment"] = cm.pop("division")
     breakdowns.append(cm)
@@ -145,23 +170,41 @@ def run(spark: SparkSession, settings: Settings) -> dict:
     future["hi80"] = np.clip(future["forecast"] + future["q90"], 0, None)
     future = future.drop(columns=["q10", "q90"])
     partial = weekly[~weekly["is_complete_week"] & (weekly["week_start"] > last_complete)]
-    future = future.merge(partial[["store", "division", "week_start", "gross_units", "trading_days"]]
-                          .rename(columns={"week_start": "target_week", "gross_units": "partial_actual_units",
-                                           "trading_days": "partial_actual_days"}),
-                          on=["store", "division", "target_week"], how="left")
+    future = future.merge(
+        partial[["store", "division", "week_start", "gross_units", "trading_days"]].rename(
+            columns={
+                "week_start": "target_week",
+                "gross_units": "partial_actual_units",
+                "trading_days": "partial_actual_days",
+            }
+        ),
+        on=["store", "division", "target_week"],
+        how="left",
+    )
 
-    data_end = pd.Timestamp(delta_io.read(spark, settings, "silver", "sales_line")
-                            .agg(F.max("transaction_date")).collect()[0][0])
+    data_end = pd.Timestamp(
+        delta_io.read(spark, settings, "silver", "sales_line").agg(F.max("transaction_date")).collect()[0][0]
+    )
     repl = replenishment(future, weekly, data_end)
 
-    registry = pd.DataFrame([{
-        "model": s.name, "kind": s.kind, "description": s.description, "features": json.dumps(list(s.features)),
-        "params": json.dumps(M._hgb(s.features).get_params() if s.kind == "ml" else {}, default=str),
-        "is_champion": s.name == champion, "selection_rule": "lowest WAPE on validation window",
-        "validation_window": f"{val_first.date()}..{val_last.date()}",
-        "test_window": f"{test_first.date()}..{last_complete.date()}", "random_seed": M.SEED,
-        "forecast_origin": str(last_complete.date()),
-    } for s in M.MODELS])
+    registry = pd.DataFrame(
+        [
+            {
+                "model": s.name,
+                "kind": s.kind,
+                "description": s.description,
+                "features": json.dumps(list(s.features)),
+                "params": json.dumps(M._hgb(s.features).get_params() if s.kind == "ml" else {}, default=str),
+                "is_champion": s.name == champion,
+                "selection_rule": "lowest WAPE on validation window",
+                "validation_window": f"{val_first.date()}..{val_last.date()}",
+                "test_window": f"{test_first.date()}..{last_complete.date()}",
+                "random_seed": M.SEED,
+                "forecast_origin": str(last_complete.date()),
+            }
+            for s in M.MODELS
+        ]
+    )
 
     gp = lambda t: delta_io.path(settings, "gold", t)  # noqa: E731
     delta_io.overwrite(_to_spark(spark, backtest), gp("forecast_backtest"), replace_schema=True)
@@ -170,12 +213,28 @@ def run(spark: SparkSession, settings: Settings) -> dict:
     delta_io.overwrite(_to_spark(spark, registry), gp("forecast_model_registry"), replace_schema=True)
     delta_io.overwrite(_to_spark(spark, repl), gp("mart_replenishment_store_division"), replace_schema=True)
 
-    out_dir = Path(settings.reports_dir, "forecasting")
-    report.write(out_dir, backtest, metrics_df, future, repl, registry, champion, model, spec,
-                 (val_first, val_last), (test_first, last_complete), feats)
+    out_dir = Path(settings.local_reports_dir, "forecasting")
+    report.write(
+        out_dir,
+        backtest,
+        metrics_df,
+        future,
+        repl,
+        registry,
+        champion,
+        model,
+        spec,
+        (val_first, val_last),
+        (test_first, last_complete),
+        feats,
+    )
     test = overall[overall["window"] == "test"].set_index("model")
-    summary = {"champion": champion, "validation_wape": round(float(val.iloc[0]["wape"]), 4),
-               "test_wape": {k: round(float(v), 4) for k, v in test["wape"].items()},
-               "backtest_rows": len(backtest), "future_rows": len(future)}
+    summary = {
+        "champion": champion,
+        "validation_wape": round(float(val.iloc[0]["wape"]), 4),
+        "test_wape": {k: round(float(v), 4) for k, v in test["wape"].items()},
+        "backtest_rows": len(backtest),
+        "future_rows": len(future),
+    }
     log(LOGGER, "Forecasting complete", **summary)
     return summary

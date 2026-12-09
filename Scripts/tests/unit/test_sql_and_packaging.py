@@ -41,16 +41,23 @@ def test_analytics_queries_parse_and_use_windows():
 
 def test_no_secrets_or_data_files_are_tracked():
     try:
-        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        # git is resolved from PATH on developer machines and CI runners.
+        result = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True)  # noqa: S607
+        tracked = result.stdout.split()
     except (OSError, subprocess.CalledProcessError):
         return  # not a git checkout (e.g., unpacked submission archive)
     forbidden = [f for f in tracked if re.search(r"(^|/)\.env$|\.tfstate|credentials.*\.json|pg_password|\.pem$", f)]
     assert not forbidden, forbidden
-    big_csv = [f for f in tracked if f.endswith(".csv") and not f.startswith("Scripts/tests/fixtures/")
-               and not f.startswith("Docs/")]
+    big_csv = [
+        f
+        for f in tracked
+        if f.endswith(".csv") and not f.startswith("Scripts/tests/fixtures/") and not f.startswith("Docs/")
+    ]
     assert not big_csv, big_csv
-    patterns = re.compile(r"(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|"
-                          r"\"private_key\":\s*\"-----)")
+    patterns = re.compile(
+        r"(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|"
+        r"\"private_key\":\s*\"-----)"
+    )
     for f in tracked:
         path = ROOT / f
         if path.suffix in {".py", ".sql", ".md", ".yml", ".yaml", ".tf", ".sh", ".toml", ".txt", ".example"}:

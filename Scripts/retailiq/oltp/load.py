@@ -27,8 +27,20 @@ from retailiq.quality.contracts import CONTRACTS
 LOGGER = get_logger("oltp")
 SQL_DIR = REPO_ROOT / "Scripts" / "sql" / "postgres"
 STAGING_TABLE = {"sales": "staging.sales_raw", "inventory": "staging.inventory_raw"}
-CORE_TABLES = ("division", "category", "subcategory", "segment", "supplier", "product", "store_format",
-               "store", "sales_channel", "price_status", "sales_line", "inventory_state")
+CORE_TABLES = (
+    "division",
+    "category",
+    "subcategory",
+    "segment",
+    "supplier",
+    "product",
+    "store_format",
+    "store",
+    "sales_channel",
+    "price_status",
+    "sales_line",
+    "inventory_state",
+)
 
 RECONCILE_SALES = """
 SELECT count(*) FROM staging.sales_raw r
@@ -111,7 +123,8 @@ def run(settings: Settings, manifest: dict, dq_checks: list[dict] | None = None)
                 staged[entity] = cur.execute(f"SELECT count(*) FROM {STAGING_TABLE[entity]}").fetchone()[0]
                 if staged[entity] != meta["data_rows"]:
                     raise LoadReconciliationError(
-                        f"{entity}: staged {staged[entity]} rows, manifest has {meta['data_rows']}")
+                        f"{entity}: staged {staged[entity]} rows, manifest has {meta['data_rows']}"
+                    )
             log(LOGGER, "Source files staged with COPY", batch_id=batch_id, staged=staged)
 
             dataset = manifest["dataset"]
@@ -120,7 +133,8 @@ def run(settings: Settings, manifest: dict, dq_checks: list[dict] | None = None)
                    VALUES (%s, %s, %s)
                    ON CONFLICT (batch_id) DO UPDATE
                    SET last_loaded_at = now(), load_count = audit.ingestion_batch.load_count + 1""",
-                (batch_id, dataset["doi"], dataset["license"]))
+                (batch_id, dataset["doi"], dataset["license"]),
+            )
 
             for name, statement in load_steps():
                 params = {"batch_id": batch_id} if "%(batch_id)s" in statement else None
@@ -142,8 +156,17 @@ def run(settings: Settings, manifest: dict, dq_checks: list[dict] | None = None)
                        ON CONFLICT (batch_id, source_file) DO UPDATE
                        SET staged_rows = EXCLUDED.staged_rows, inserted_rows = EXCLUDED.inserted_rows,
                            loaded_at = now()""",
-                    (batch_id, meta["name"], entity, meta["sha256"], meta["bytes"], meta["data_rows"],
-                     staged[entity], max(inserted, 0)))
+                    (
+                        batch_id,
+                        meta["name"],
+                        entity,
+                        meta["sha256"],
+                        meta["bytes"],
+                        meta["data_rows"],
+                        staged[entity],
+                        max(inserted, 0),
+                    ),
+                )
             for check in dq_checks or []:
                 cur.execute(
                     """INSERT INTO audit.dq_check_result
@@ -155,15 +178,28 @@ def run(settings: Settings, manifest: dict, dq_checks: list[dict] | None = None)
                        SET status = EXCLUDED.status, failed_rows = EXCLUDED.failed_rows,
                            total_rows = EXCLUDED.total_rows, handling = EXCLUDED.handling,
                            recorded_at = now()""",
-                    {**check, "batch_id": batch_id})
+                    {**check, "batch_id": batch_id},
+                )
             cur.execute("TRUNCATE staging.sales_raw, staging.inventory_raw")
         after = table_counts(conn)
         conn.commit()
         conn.autocommit = True
         for table in ("sales_line", "inventory_state", "product", "store"):
             conn.execute(f"ANALYZE retail.{table}")
-    summary = {"batch_id": batch_id, "staged": staged, "step_rows": step_rows, "counts_before": before,
-               "counts_after": after, "unmatched_after_load": unmatched}
-    log(LOGGER, "OLTP load committed", batch_id=batch_id, inserted_sales=step_rows["sales_line"],
-        upserted_inventory=step_rows["inventory_state"], counts=after)
+    summary = {
+        "batch_id": batch_id,
+        "staged": staged,
+        "step_rows": step_rows,
+        "counts_before": before,
+        "counts_after": after,
+        "unmatched_after_load": unmatched,
+    }
+    log(
+        LOGGER,
+        "OLTP load committed",
+        batch_id=batch_id,
+        inserted_sales=step_rows["sales_line"],
+        upserted_inventory=step_rows["inventory_state"],
+        counts=after,
+    )
     return summary

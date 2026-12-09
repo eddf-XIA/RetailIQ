@@ -28,8 +28,10 @@ def connection() -> duckdb.DuckDBPyConnection | None:
     missing = data.missing_tables(con)
     required = {"fact_sales_line", "dim_product", "mart_store_division_weekly"}
     if required & set(missing):
-        st.error(f"Gold tables are missing in `{root}`: {sorted(required & set(missing))}. "
-                 "Run the pipeline first (see README).")
+        st.error(
+            f"Gold tables are missing in `{root}`: {sorted(required & set(missing))}. "
+            "Run the pipeline first (see README)."
+        )
         return None
     return con
 
@@ -56,16 +58,24 @@ def sidebar_filters(con: duckdb.DuckDBPyConnection) -> Q.Filters:
         st.markdown("**Filters**")
         divs = st.multiselect("Division", q(Q.divisions), placeholder="All divisions")
         stores = st.multiselect("Store", q(Q.stores), placeholder="All stores")
-        period = st.date_input("Sales period", value=(first, last), min_value=first, max_value=last,
-                               help="Applies to sales KPIs, trends and store/product views. Inventory risk "
-                                    "and forecasts are as of the data end date.")
-        start, end = (period if isinstance(period, tuple) and len(period) == 2 else (first, last))
+        period = st.date_input(
+            "Sales period",
+            value=(first, last),
+            min_value=first,
+            max_value=last,
+            help="Applies to sales KPIs, trends and store/product views. Inventory risk "
+            "and forecasts are as of the data end date.",
+        )
+        start, end = period if isinstance(period, tuple) and len(period) == 2 else (first, last)
         st.divider()
-        st.caption(f"Data: {first:%b %d, %Y} to {last:%b %d, %Y} · {int(cov['stores'])} stores · "
-                   f"{int(cov['skus']):,} SKUs")
+        st.caption(
+            f"Data: {first:%b %d, %Y} to {last:%b %d, %Y} · {int(cov['stores'])} stores · {int(cov['skus']):,} SKUs"
+        )
         st.caption(f"Batch `{cov['batch_id']}`")
-        st.caption("Source: Smith (2026), Retail Transactions and Stocks Data, Mendeley Data, "
-                   "doi:10.17632/27x8mjm8k4.1 (CC BY 4.0)")
+        st.caption(
+            "Source: Smith (2026), Retail Transactions and Stocks Data, Mendeley Data, "
+            "doi:10.17632/27x8mjm8k4.1 (CC BY 4.0)"
+        )
     f = Q.Filters(tuple(divs), tuple(stores), start, end)
     st.session_state["filters"] = f
     st.session_state["data_end"] = last

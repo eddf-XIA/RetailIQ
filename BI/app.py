@@ -24,8 +24,7 @@ from retailiq_bi.views import (  # noqa: E402
     stores_products,
 )
 
-st.set_page_config(page_title="RetailIQ Analytics", page_icon=None, layout="wide",
-                   initial_sidebar_state="expanded")
+st.set_page_config(page_title="RetailIQ Analytics", page_icon=None, layout="wide", initial_sidebar_state="expanded")
 theme.apply()
 
 con = state.connection()

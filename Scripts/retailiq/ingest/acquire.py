@@ -26,7 +26,6 @@ from pathlib import Path
 
 import fsspec
 import requests
-import yaml
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -66,6 +65,8 @@ def child_path(directory: str, name: str) -> str:
 def load_source_manifest() -> dict:
     """Pinned source contract. RETAILIQ_SOURCE_MANIFEST may point to an alternative contract
     (used by the automated tests with small fixture files)."""
+    import yaml
+
     override = os.environ.get("RETAILIQ_SOURCE_MANIFEST")
     path = Path(override) if override else MANIFEST_PATH
     return yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -78,8 +79,7 @@ def batch_id_for(digests: list[str]) -> str:
 
 
 def _session() -> requests.Session:
-    retry = Retry(total=5, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504),
-                  allowed_methods=("GET",))
+    retry = Retry(total=5, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=("GET",))
     session = requests.Session()
     session.mount("https://", HTTPAdapter(max_retries=retry))
     session.headers["User-Agent"] = "RetailIQ-Data-Platform/1.0 (UChicago ADSP 31011 course project)"
@@ -116,7 +116,8 @@ def _download(session: requests.Session, url: str, expected_sha: str, destinatio
                 out.write(chunk)
     if digest.hexdigest() != expected_sha:
         raise SourceIntegrityError(
-            f"Downloaded {destination.name} has sha256 {digest.hexdigest()}, expected {expected_sha}")
+            f"Downloaded {destination.name} has sha256 {digest.hexdigest()}, expected {expected_sha}"
+        )
 
 
 def acquire(settings: Settings) -> dict:
@@ -146,20 +147,23 @@ def acquire(settings: Settings) -> dict:
             else:
                 raise SourceIntegrityError(
                     f"Existing landed file {target} has sha256 {sha}; landing files are immutable. "
-                    "Remove it explicitly to re-land.")
+                    "Remove it explicitly to re-land."
+                )
 
         if not reused:
             with tempfile.TemporaryDirectory() as tmp:
                 staged = Path(tmp, name)
                 if settings.source_mode == "remote":
-                    assert session is not None
+                    if session is None:
+                        raise RuntimeError("HTTP session not initialised for remote acquisition")
                     item = listing.get(name)
                     if item is None:
                         raise SourceIntegrityError(f"{name} is not listed by the Mendeley API")
                     api_sha = item["content_details"]["sha256_hash"]
                     if api_sha != expected_sha:
                         raise SourceIntegrityError(
-                            f"Upstream {name} changed: API sha256 {api_sha} != pinned {expected_sha}")
+                            f"Upstream {name} changed: API sha256 {api_sha} != pinned {expected_sha}"
+                        )
                     url = item["content_details"]["download_url"]
                     log(LOGGER, "Downloading source file", file=name, bytes=spec["bytes"])
                     _download(session, url, expected_sha, staged)
@@ -184,15 +188,24 @@ def acquire(settings: Settings) -> dict:
 
         if size != spec["bytes"] or rows != spec["expected_rows"]:
             raise SourceIntegrityError(
-                f"{name}: {size} bytes / {rows} rows, expected {spec['bytes']} / {spec['expected_rows']}")
-        source_url = (listing.get(name, {}).get("content_details", {}).get("download_url")
-                      or dataset["landing_page"])
-        landed.append(LandedFile(
-            name=name, entity=spec["entity"], path=target, bytes=size, sha256=sha, data_rows=rows,
-            retrieval=settings.source_mode, source_url=source_url,
-            retrieved_at=datetime.now(UTC).isoformat(timespec="seconds"), reused_existing=reused))
-        log(LOGGER, "Source file landed and verified", file=name, rows=rows, bytes=size, sha256=sha,
-            reused=reused)
+                f"{name}: {size} bytes / {rows} rows, expected {spec['bytes']} / {spec['expected_rows']}"
+            )
+        source_url = listing.get(name, {}).get("content_details", {}).get("download_url") or dataset["landing_page"]
+        landed.append(
+            LandedFile(
+                name=name,
+                entity=spec["entity"],
+                path=target,
+                bytes=size,
+                sha256=sha,
+                data_rows=rows,
+                retrieval=settings.source_mode,
+                source_url=source_url,
+                retrieved_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                reused_existing=reused,
+            )
+        )
+        log(LOGGER, "Source file landed and verified", file=name, rows=rows, bytes=size, sha256=sha, reused=reused)
 
     result = {
         "dataset": dataset,

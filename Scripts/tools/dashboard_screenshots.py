@@ -34,8 +34,14 @@ def wait_rendered(driver: webdriver.Chrome, timeout: float = 60) -> None:
 def main(base: str, out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     opts = webdriver.ChromeOptions()
-    for arg in ("--headless=new", "--window-size=1600,1000", "--hide-scrollbars", "--force-device-scale-factor=1",
-                "--no-sandbox", "--disable-dev-shm-usage"):
+    for arg in (
+        "--headless=new",
+        "--window-size=1600,1000",
+        "--hide-scrollbars",
+        "--force-device-scale-factor=1",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+    ):
         opts.add_argument(arg)
     driver = webdriver.Chrome(options=opts)
     failures = []
@@ -44,12 +50,15 @@ def main(base: str, out: Path) -> int:
             # The default page is served at the root URL.
             driver.get(f"{base.rstrip('/')}/" + ("" if page == "overview" else page))
             wait_rendered(driver)
-            errors = driver.find_elements(By.CSS_SELECTOR, '[data-testid="stException"], [data-testid="stAlertContentError"]')
+            errors = driver.find_elements(
+                By.CSS_SELECTOR, '[data-testid="stException"], [data-testid="stAlertContentError"]'
+            )
             if errors:
                 failures.append((page, errors[0].text[:500]))
             height = driver.execute_script(
                 "const m = document.querySelector('[data-testid=\"stMain\"]') || document.body;"
-                "return Math.max(m.scrollHeight, document.body.scrollHeight);")
+                "return Math.max(m.scrollHeight, document.body.scrollHeight);"
+            )
             driver.set_window_size(1600, min(int(height) + 120, 9000))
             time.sleep(1.5)
             driver.save_screenshot(str(out / f"{page}.png"))

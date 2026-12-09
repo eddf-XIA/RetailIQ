@@ -1,0 +1,94 @@
+# RetailIQ Data Platform - Local Execution Environment
+#
+#   bash Docker/up.sh            # one command: create secret, build, run pipeline, start dashboard
+#   docker compose -f Docker/docker-compose.yml --profile verify run --rm verify
+#
+# Services start in dependency order: postgres (healthy) -> pipeline (completed) -> dashboard.
+name: retailiq
+
+x-pipeline-env: &pipeline-env
+  RETAILIQ_SOURCE_MODE: ${RETAILIQ_SOURCE_MODE:-remote}
+  RETAILIQ_SOURCE_DIR: /source
+  RETAILIQ_PG_HOST: postgres
+  RETAILIQ_PG_PORT: "5432"
+  RETAILIQ_PG_DATABASE: ${RETAILIQ_PG_DATABASE:-retailiq}
+  RETAILIQ_PG_USER: ${RETAILIQ_PG_USER:-retailiq}
+  RETAILIQ_PG_PASSWORD_FILE: /run/secrets/pg_password
+  RETAILIQ_PG_SSLMODE: disable
+  RETAILIQ_SPARK_DRIVER_MEMORY: ${RETAILIQ_SPARK_DRIVER_MEMORY:-4g}
+
+services:
+  postgres:
+    image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_DB: ${RETAILIQ_PG_DATABASE:-retailiq}
+      POSTGRES_USER: ${RETAILIQ_PG_USER:-retailiq}
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${RETAILIQ_PG_HOST_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  pipeline:
+    build:
+      context: ..
+      dockerfile: Docker/pipeline.Dockerfile
+    image: retailiq-pipeline:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *pipeline-env
+    secrets: [pg_password]
+    user: "${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001}"
+    volumes:
+      - lakehouse:/data
+      - ../Docs/generated:/reports
+      - ${RETAILIQ_HOST_SOURCE_DIR:-../data/source}:/source:ro
+    command: ["run", "--steps", "${RETAILIQ_STEPS:-acquire,profile,oltp,lakehouse,forecast,reconcile,eda}"]
+
+  verify:
+    profiles: [verify]
+    image: retailiq-pipeline:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *pipeline-env
+    secrets: [pg_password]
+    user: "${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001}"
+    volumes:
+      - lakehouse:/data
+      - ../Docs/generated:/reports
+    entrypoint: ["python", "-m", "verification.verify_all"]
+    command: []
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: Docker/dashboard.Dockerfile
+    image: retailiq-dashboard:local
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    environment:
+      RETAILIQ_LAKEHOUSE_ROOT: /data/lakehouse
+    volumes:
+      - lakehouse:/data:ro
+    ports:
+      - "127.0.0.1:${RETAILIQ_DASHBOARD_PORT:-8501}:8080"
+    restart: unless-stopped
+
+secrets:
+  pg_password:
+    file: ./secrets/pg_password.txt
+
+volumes:
+  pgdata:
+  lakehouse:

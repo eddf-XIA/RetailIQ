@@ -2,27 +2,33 @@
 
 from __future__ import annotations
 
+import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-INK = "#202124"        # main text
-MUTED = "#62666D"      # secondary text
-FOCAL = "#315BCD"      # brand and focal series
-CONTEXT = "#D9DCE2"    # reference marks / context series
+INK = "#202124"  # main text
+MUTED = "#62666D"  # secondary text
+FOCAL = "#315BCD"  # brand and focal series
+CONTEXT = "#D9DCE2"  # reference marks / context series
 EXCEPTION = "#BB603E"  # exceptions needing attention
 FOCAL_LIGHT = "#A9BAEA"
 DIVISION_COLORS = {"Scholar Footwear": FOCAL, "Femme Footwear": "#7A93D9", "Junior Apparel": MUTED}
 TIER_COLORS = {
-    "Out of stock - recent demand": EXCEPTION, "Negative book stock": EXCEPTION,
-    "Low cover (<2 wks)": "#D9A08A", "Healthy": FOCAL, "Excess cover (>26 wks)": "#7A93D9",
-    "No sales in 8 weeks": MUTED, "No stock - no recent demand": CONTEXT,
+    "Out of stock - recent demand": EXCEPTION,
+    "Negative book stock": EXCEPTION,
+    "Low cover (<2 wks)": "#D9A08A",
+    "Healthy": FOCAL,
+    "Excess cover (>26 wks)": "#7A93D9",
+    "No sales in 8 weeks": MUTED,
+    "No stock - no recent demand": CONTEXT,
 }
 
 pio.templates["retailiq"] = go.layout.Template(
     layout=go.Layout(
         font={"family": "Arial, Helvetica, sans-serif", "size": 14, "color": INK},
-        paper_bgcolor="white", plot_bgcolor="white",
+        paper_bgcolor="white",
+        plot_bgcolor="white",
         colorway=[FOCAL, MUTED, "#7A93D9", EXCEPTION, CONTEXT],
         xaxis={"showgrid": False, "linecolor": CONTEXT, "tickcolor": CONTEXT, "tickfont": {"color": MUTED}},
         yaxis={"gridcolor": "#EEF0F3", "zeroline": False, "linecolor": CONTEXT, "tickfont": {"color": MUTED}},
@@ -53,7 +59,8 @@ h2, h3 {{ color: {INK}; }}
 .riq-kpi .label {{ color: {MUTED}; font-size: .86rem; }}
 .riq-kpi .value {{ color: {INK}; font-size: 2.05rem; font-weight: 700; line-height: 1.15; }}
 .riq-kpi .note {{ color: {MUTED}; font-size: .80rem; }}
-.riq-note {{ color: {MUTED}; font-size: .86rem; border-left: 3px solid {CONTEXT}; padding-left: .7rem; margin: .4rem 0 1rem 0; }}
+.riq-note {{ color: {MUTED}; font-size: .86rem; border-left: 3px solid {CONTEXT};
+             padding-left: .7rem; margin: .4rem 0 1rem 0; }}
 .riq-finding {{ font-size: 1.02rem; color: {INK}; margin-bottom: .35rem; }}
 .riq-finding b {{ color: {FOCAL}; }}
 .riq-finding.exception b {{ color: {EXCEPTION}; }}
@@ -72,8 +79,11 @@ def header(title: str, subtitle: str) -> None:
 
 
 def kpi(col, label: str, value: str, note: str = "", tone: str = "") -> None:
-    col.markdown(f'<div class="riq-kpi {tone}"><div class="label">{label}</div><div class="value">{value}</div>'
-                 f'<div class="note">{note}</div></div>', unsafe_allow_html=True)
+    col.markdown(
+        f'<div class="riq-kpi {tone}"><div class="label">{label}</div><div class="value">{value}</div>'
+        f'<div class="note">{note}</div></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def note(text: str) -> None:
@@ -98,4 +108,4 @@ def num(v: float) -> str:
 
 
 def pct(v: float, digits: int = 1) -> str:
-    return "n/a" if v is None or v != v else f"{float(v) * 100:.{digits}f}%"
+    return "n/a" if v is None or pd.isna(v) else f"{float(v) * 100:.{digits}f}%"

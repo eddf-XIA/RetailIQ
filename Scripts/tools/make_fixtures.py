@@ -47,14 +47,24 @@ def main() -> None:
         ranked = [p for p, _ in units.most_common() if division[p] == div]
         skus.update(ranked[: N_SKUS // 3])
     files = []
-    for name, head, rows, entity in (("retail_sales_ml_apl.csv", s_head, sales, "sales"),
-                                     ("retail_inventory_ml_apl.csv", i_head, inv, "inventory")):
+    for name, head, rows, entity in (
+        ("retail_sales_ml_apl.csv", s_head, sales, "sales"),
+        ("retail_inventory_ml_apl.csv", i_head, inv, "inventory"),
+    ):
         keep = [ln for r, ln in rows if r["Store"] in STORES and r["Product No"] in skus]
         data = (head + "".join(keep)).encode("utf-8")
         (OUT / name).write_bytes(data)
-        files.append({"name": name, "entity": entity, "mendeley_file_id": "fixture", "bytes": len(data),
-                      "sha256": hashlib.sha256(data).hexdigest(), "expected_rows": len(keep),
-                      "expected_columns": len(next(csv.reader([head])))})
+        files.append(
+            {
+                "name": name,
+                "entity": entity,
+                "mendeley_file_id": "fixture",
+                "bytes": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "expected_rows": len(keep),
+                "expected_columns": len(next(csv.reader([head]))),
+            }
+        )
         print(f"{name}: {len(keep)} rows")
     manifest = yaml.safe_load((ROOT / "Scripts" / "retailiq" / "ingest" / "source_manifest.yaml").read_text())
     manifest["dataset"]["note"] = "Test fixture: verbatim subset of 3 stores x 30 SKUs of the source files"

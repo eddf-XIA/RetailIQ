@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["Docs/**", "Video/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["Docs/**", "Video/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  TERRAFORM_VERSION: "1.17.3"
+
+jobs:
+  lint-unit:
+    name: Lint and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - name: Install dependencies
+        run: pip install -r requirements/dev.txt
+      - name: Ruff lint
+        run: ruff check .
+      - name: Unit tests
+        run: pytest Scripts/tests/unit -q --junitxml=reports/unit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unit-test-report
+          path: reports/unit.xml
+
+  integration:
+    name: Integration tests (Spark + Delta, PostgreSQL 17)
+    needs: lint-unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_USER: retailiq
+          # Ephemeral service container reachable only inside this job; not a real credential.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: retailiq_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U retailiq -d retailiq_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      RETAILIQ_PG_HOST: localhost
+      RETAILIQ_PG_PORT: "5432"
+      RETAILIQ_PG_USER: retailiq
+      RETAILIQ_PG_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      RETAILIQ_PG_SSLMODE: disable
+      RETAILIQ_TEST_PG_DATABASE: retailiq_test
+      RETAILIQ_SPARK_JARS_DIR: ${{ github.workspace }}/.local/jars
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: pip install -r requirements/dev.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .local/jars
+          key: delta-jars-4.4.0
+      - name: Fetch Delta Lake jars (SHA-1 verified)
+        run: python Scripts/tools/fetch_jars.py .local/jars
+      - name: Unit + integration tests
+        run: pytest Scripts/tests -q -rA --junitxml=reports/integration.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: integration-test-report
+          path: reports/integration.xml
+
+  static-validation:
+    name: Infrastructure and container validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - name: Terraform fmt, init (no backend) and validate
+        working-directory: Scripts/infra/terraform
+        run: |
+          terraform fmt -check -recursive -diff
+          terraform init -backend=false -input=false
+          terraform validate
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - name: TFLint
+        working-directory: Scripts/infra/terraform
+        run: |
+          tflint --init
+          tflint --format compact
+      - name: ShellCheck
+        run: shellcheck --version && find . -name '*.sh' -not -path './.git/*' -print0 | xargs -0 shellcheck -x
+      - name: hadolint
+        run: |
+          curl -sSfL -o /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64
+          chmod +x /tmp/hadolint
+          /tmp/hadolint --config Docker/.hadolint.yaml Docker/*.Dockerfile
+      - name: actionlint
+        run: |
+          curl -sSfL -o /tmp/al.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          tar -xzf /tmp/al.tgz -C /tmp actionlint
+          /tmp/actionlint -color
+      - name: Docker Compose configuration
+        run: |
+          mkdir -p Docker/secrets && echo placeholder > Docker/secrets/pg_password.txt
+          docker compose -f Docker/docker-compose.yml config --quiet
+          docker compose -f Docker/docker-compose.yml --profile verify config --services

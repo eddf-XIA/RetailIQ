@@ -11,6 +11,7 @@ Secrets are never hard-coded: the PostgreSQL password is read from
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +28,11 @@ def _join(root: str, *parts: str) -> str:
     if "://" in root:
         return "/".join([root.rstrip("/"), *parts])
     return str(Path(root, *parts))
+
+
+def _libpq_quote(value: str) -> str:
+    """Escape a value for a single-quoted libpq conninfo field."""
+    return value.replace("\\", "\\\\").replace("'", "\\'")
 
 
 @dataclass(frozen=True)
@@ -49,7 +55,8 @@ class PostgresSettings:
         }
         if self.password:
             parts["password"] = self.password
-        return " ".join(f"{k}='{v}'" for k, v in parts.items())
+        # libpq conninfo quoting: backslash and single quote must be escaped inside '...'.
+        return " ".join(f"{k}='{_libpq_quote(v)}'" for k, v in parts.items())
 
 
 @dataclass(frozen=True)
@@ -71,6 +78,18 @@ class Settings:
         return _join(self.lakehouse_root, layer, table)
 
     @property
+    def local_reports_dir(self) -> str:
+        """Writable local directory for reports. When ``reports_dir`` is an object-store URI,
+        the pipeline syncs this directory down before a run and up afterwards."""
+        if "://" in self.reports_dir:
+            return str(Path(tempfile.gettempdir(), "retailiq-reports"))
+        return self.reports_dir
+
+    @property
+    def reports_are_remote(self) -> bool:
+        return "://" in self.reports_dir
+
+    @property
     def landing_dataset_dir(self) -> str:
         return _join(self.landing_root, "mendeley_27x8mjm8k4_v1")
 
@@ -83,8 +102,7 @@ def _read_password() -> str | None:
 
 
 def load_settings() -> Settings:
-    data_root = _env("DATA_ROOT", str(REPO_ROOT / "data"))
-    assert data_root is not None
+    data_root = _env("DATA_ROOT", str(REPO_ROOT / "data")) or str(REPO_ROOT / "data")
     return Settings(
         data_root=data_root,
         landing_root=_env("LANDING_ROOT", _join(data_root, "landing")),

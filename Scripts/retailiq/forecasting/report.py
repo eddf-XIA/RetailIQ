@@ -4,18 +4,34 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
+import pandas as pd
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+from retailiq.forecasting import models as M
 
-from retailiq.forecasting import models as M  # noqa: E402
+try:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+except ImportError:  # Dataproc Serverless runtime 4.0 ships without matplotlib: report without figures
+    plt = None
 
 INK, MUTED, FOCAL, CONTEXT, EXCEPTION = "#202124", "#62666D", "#315BCD", "#D9DCE2", "#BB603E"
-plt.rcParams.update({"font.family": "Arial", "font.size": 11, "axes.edgecolor": CONTEXT, "axes.labelcolor": INK,
-                     "xtick.color": MUTED, "ytick.color": MUTED, "axes.spines.top": False,
-                     "axes.spines.right": False, "axes.titleweight": "bold", "axes.titlesize": 13})
+if plt is not None:
+    plt.rcParams.update(
+        {
+            "font.family": "Arial",
+            "font.size": 11,
+            "axes.edgecolor": CONTEXT,
+            "axes.labelcolor": INK,
+            "xtick.color": MUTED,
+            "ytick.color": MUTED,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.titleweight": "bold",
+            "axes.titlesize": 13,
+        }
+    )
 
 
 def _md(df: pd.DataFrame, floatfmt: str = "{:,.3f}") -> str:
@@ -36,26 +52,45 @@ def chain_future(backtest: pd.DataFrame, future: pd.DataFrame, champion: str) ->
     Summing store-level interval bounds would overstate the chain-level width, because store
     errors partly cancel. The interval is therefore estimated on chain-aggregated residuals.
     """
-    bt = (backtest[backtest["model"] == champion]
-          .groupby(["window", "origin_week", "target_week", "horizon"])[["actual", "forecast"]].sum().reset_index())
-    q = ((bt["actual"] - bt["forecast"]).groupby(bt["horizon"]).quantile([0.1, 0.9]).unstack()
-         .rename(columns={0.1: "q10", 0.9: "q90"}))
-    fut = (future.groupby(["target_week", "horizon"])[["forecast", "partial_actual_units"]]
-           .sum(min_count=1).reset_index().join(q, on="horizon"))
+    bt = (
+        backtest[backtest["model"] == champion]
+        .groupby(["window", "origin_week", "target_week", "horizon"])[["actual", "forecast"]]
+        .sum()
+        .reset_index()
+    )
+    q = (
+        (bt["actual"] - bt["forecast"])
+        .groupby(bt["horizon"])
+        .quantile([0.1, 0.9])
+        .unstack()
+        .rename(columns={0.1: "q10", 0.9: "q90"})
+    )
+    fut = (
+        future.groupby(["target_week", "horizon"])[["forecast", "partial_actual_units"]]
+        .sum(min_count=1)
+        .reset_index()
+        .join(q, on="horizon")
+    )
     fut["chain_lo80"] = (fut["forecast"] + fut["q10"]).clip(lower=0)
     fut["chain_hi80"] = fut["forecast"] + fut["q90"]
     return fut[["target_week", "horizon", "forecast", "chain_lo80", "chain_hi80", "partial_actual_units"]]
 
 
-def _fig_actual_vs_forecast(out: Path, backtest: pd.DataFrame, weekly_hist: pd.DataFrame, champion: str,
-                            future: pd.DataFrame) -> None:
+def _fig_actual_vs_forecast(
+    out: Path, backtest: pd.DataFrame, weekly_hist: pd.DataFrame, champion: str, future: pd.DataFrame
+) -> None:
     hist = weekly_hist.groupby("origin_week")["units_lag_0"].sum()
-    h1 = backtest[(backtest["model"] == champion) & (backtest["horizon"] == 1)].groupby("target_week")[
-        ["actual", "forecast"]].sum()
+    h1 = (
+        backtest[(backtest["model"] == champion) & (backtest["horizon"] == 1)]
+        .groupby("target_week")[["actual", "forecast"]]
+        .sum()
+    )
     fut = chain_future(backtest, future, champion).set_index("target_week")
     fig, ax = plt.subplots(figsize=(11, 4.2))
     ax.plot(hist.index, hist.values, color=MUTED, lw=1.6, label="Actual gross units (all stores)")
-    ax.plot(h1.index, h1["forecast"], color=FOCAL, lw=2.2, marker="o", ms=3.5, label=f"1-week-ahead forecast ({champion})")
+    ax.plot(
+        h1.index, h1["forecast"], color=FOCAL, lw=2.2, marker="o", ms=3.5, label=f"1-week-ahead forecast ({champion})"
+    )
     ax.plot(fut.index, fut["forecast"], color=FOCAL, lw=2.2, ls="--", marker="o", ms=3.5, label="Forward forecast")
     ax.fill_between(fut.index, fut["chain_lo80"], fut["chain_hi80"], color=FOCAL, alpha=0.12, lw=0)
     for window, color in (("validation", "#F1F3F6"), ("test", "#E6ECFA")):
@@ -90,12 +125,18 @@ def _fig_model_wape(out: Path, overall: pd.DataFrame, champion: str) -> None:
 def _fig_horizon(out: Path, metrics_df: pd.DataFrame, champion: str) -> None:
     h = metrics_df[(metrics_df["level"] == "horizon") & (metrics_df["window"] == "test")]
     fig, ax = plt.subplots(figsize=(7, 3.4))
-    for model, g in h.groupby("model"):
-        g = g.sort_values("segment")
+    for model, grp in h.groupby("model"):
+        g = grp.sort_values("segment")
         color, lw = (FOCAL, 2.4) if model == champion else (CONTEXT, 1.4)
         ax.plot(g["segment"].astype(int), g["wape"] * 100, color=color, lw=lw, marker="o", ms=4)
-        ax.text(4.08, float(g["wape"].iloc[-1] * 100), model, fontsize=8, va="center",
-                color=INK if model == champion else MUTED)
+        ax.text(
+            4.08,
+            float(g["wape"].iloc[-1] * 100),
+            model,
+            fontsize=8,
+            va="center",
+            color=INK if model == champion else MUTED,
+        )
     ax.set_xticks([1, 2, 3, 4])
     ax.set_xlabel("Forecast horizon (weeks ahead)")
     ax.set_ylabel("WAPE (%)")
@@ -106,14 +147,26 @@ def _fig_horizon(out: Path, metrics_df: pd.DataFrame, champion: str) -> None:
     plt.close(fig)
 
 
-def write(out: Path, backtest: pd.DataFrame, metrics_df: pd.DataFrame, future: pd.DataFrame, repl: pd.DataFrame,
-          registry: pd.DataFrame, champion: str, model: object, spec: M.ModelSpec,
-          val_window: tuple, test_window: tuple, feats: pd.DataFrame) -> Path:
+def write(
+    out: Path,
+    backtest: pd.DataFrame,
+    metrics_df: pd.DataFrame,
+    future: pd.DataFrame,
+    repl: pd.DataFrame,
+    registry: pd.DataFrame,
+    champion: str,
+    model: object,
+    spec: M.ModelSpec,
+    val_window: tuple,
+    test_window: tuple,
+    feats: pd.DataFrame,
+) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     overall = metrics_df[metrics_df["level"] == "overall"]
-    _fig_actual_vs_forecast(out, backtest, feats, champion, future)
-    _fig_model_wape(out, overall, champion)
-    _fig_horizon(out, metrics_df, champion)
+    if plt is not None:
+        _fig_actual_vs_forecast(out, backtest, feats, champion, future)
+        _fig_model_wape(out, overall, champion)
+        _fig_horizon(out, metrics_df, champion)
 
     show = ["window", "model", "n", "actual_units", "forecast_units", "mae", "rmse", "wape", "bias"]
     ov = overall[show].sort_values(["window", "wape"])
@@ -121,20 +174,30 @@ def write(out: Path, backtest: pd.DataFrame, metrics_df: pd.DataFrame, future: p
     by_div = test[(test["level"] == "division") & test["model"].isin([champion, "moving_avg_4w", "naive_last_week"])]
     chain = test[(test["level"] == "chain_division") & test["model"].isin([champion, "moving_avg_4w"])]
     by_store = test[(test["level"] == "store") & (test["model"] == champion)].sort_values("wape")
-    best_baseline = overall[(overall["window"] == "test") & overall["model"].str.startswith(("naive", "moving"))] \
-        .sort_values("wape").iloc[0]
+    best_baseline = (
+        overall[(overall["window"] == "test") & overall["model"].str.startswith(("naive", "moving"))]
+        .sort_values("wape")
+        .iloc[0]
+    )
     champ_test = overall[(overall["window"] == "test") & (overall["model"] == champion)].iloc[0]
     inv_model = overall[(overall["window"] == "test") & (overall["model"] == "hgb_demand_calendar_inventory")].iloc[0]
     no_inv = overall[(overall["window"] == "test") & (overall["model"] == "hgb_demand_calendar")].iloc[0]
-    both = (M.metrics(backtest, ["model"])[["model", "n", "actual_units", "mae", "rmse", "wape", "bias"]]
-            .sort_values("wape"))
+    both = M.metrics(backtest, ["model"])[["model", "n", "actual_units", "mae", "rmse", "wape", "bias"]].sort_values(
+        "wape"
+    )
     mv_val = overall[(overall["window"] == "validation") & (overall["model"] == "moving_avg_8w")].iloc[0]
     ch_val = overall[(overall["window"] == "validation") & (overall["model"] == champion)].iloc[0]
     fut = chain_future(backtest, future, champion)
     fut["target_week"] = fut["target_week"].dt.date
-    actions = repl.groupby("planning_action").agg(series=("store", "count"),
-                                                  available_units=("eow_available_units", "sum"),
-                                                  forecast_next_4w=("forecast_units_next_4w", "sum")).reset_index()
+    actions = (
+        repl.groupby("planning_action")
+        .agg(
+            series=("store", "count"),
+            available_units=("eow_available_units", "sum"),
+            forecast_next_4w=("forecast_units_next_4w", "sum"),
+        )
+        .reset_index()
+    )
 
     lines = [
         "# RetailIQ demand forecasting: evaluation report",
@@ -172,10 +235,12 @@ def write(out: Path, backtest: pd.DataFrame, metrics_df: pd.DataFrame, future: p
         "",
         f"On the test window the champion's WAPE is **{champ_test['wape']:.1%}**, against **{best_baseline['wape']:.1%}** "
         f"for the best baseline ({best_baseline['model']}): "
-        + (f"a relative reduction of {1 - champ_test['wape'] / best_baseline['wape']:.1%}."
-           if champ_test["wape"] < best_baseline["wape"] else
-           f"the champion does **not** beat this baseline on the test window "
-           f"(relative change {champ_test['wape'] / best_baseline['wape'] - 1:+.1%})."),
+        + (
+            f"a relative reduction of {1 - champ_test['wape'] / best_baseline['wape']:.1%}."
+            if champ_test["wape"] < best_baseline["wape"]
+            else f"the champion does **not** beat this baseline on the test window "
+            f"(relative change {champ_test['wape'] / best_baseline['wape'] - 1:+.1%})."
+        ),
         f"Adding inventory-position features changes test WAPE from {no_inv['wape']:.1%} to {inv_model['wape']:.1%}. "
         "Inventory coverage is left-censored early in the history (store-SKUs enter the feed at their first "
         "recorded change), which limits how much these features can contribute.",
@@ -195,23 +260,37 @@ def write(out: Path, backtest: pd.DataFrame, metrics_df: pd.DataFrame, future: p
         "",
         "## 4. Accuracy by horizon",
         "",
-        _md(test[(test["level"] == "horizon")][["model", "segment", "n", "mae", "rmse", "wape", "bias"]]
-            .rename(columns={"segment": "horizon"}).sort_values(["model", "horizon"])),
+        _md(
+            test[(test["level"] == "horizon")][["model", "segment", "n", "mae", "rmse", "wape", "bias"]]
+            .rename(columns={"segment": "horizon"})
+            .sort_values(["model", "horizon"])
+        ),
         "",
         "![WAPE by horizon](wape_by_horizon.png)",
         "",
         "## 5. Accuracy by division (test window)",
         "",
-        _md(by_div[["model", "segment", "n", "actual_units", "mae", "wape", "bias"]].rename(columns={"segment": "division"})),
+        _md(
+            by_div[["model", "segment", "n", "actual_units", "mae", "wape", "bias"]].rename(
+                columns={"segment": "division"}
+            )
+        ),
         "",
         "Aggregated to chain x division (store forecasts summed), error falls because store-level noise cancels:",
         "",
-        _md(chain[["model", "segment", "n", "actual_units", "mae", "wape", "bias"]].rename(columns={"segment": "division"})),
+        _md(
+            chain[["model", "segment", "n", "actual_units", "mae", "wape", "bias"]].rename(
+                columns={"segment": "division"}
+            )
+        ),
         "",
         "## 6. Accuracy by store (test window, champion): best and worst five",
         "",
-        _md(pd.concat([by_store.head(5), by_store.tail(5)])[["segment", "n", "actual_units", "mae", "wape", "bias"]]
-            .rename(columns={"segment": "store"})),
+        _md(
+            pd.concat([by_store.head(5), by_store.tail(5)])[
+                ["segment", "n", "actual_units", "mae", "wape", "bias"]
+            ].rename(columns={"segment": "store"})
+        ),
         "",
         "## 7. Forward forecast (all stores)",
         "",

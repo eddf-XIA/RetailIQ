@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
 from retailiq.config import load_settings
 from retailiq.ingest import acquire as A
 from retailiq.pipeline import load_env_file
@@ -25,11 +24,12 @@ def test_batch_id_is_deterministic_and_order_independent():
 
 def test_child_path_handles_local_and_object_store():
     assert A.child_path("gs://bucket/landing", "f.csv") == "gs://bucket/landing/f.csv"
-    assert Path(A.child_path("/tmp/landing", "f.csv")) == Path("/tmp/landing/f.csv")
+    assert Path(A.child_path("landing", "f.csv")) == Path("landing/f.csv")
 
 
 def test_pinned_manifest_matches_published_contract():
     import yaml
+
     m = yaml.safe_load(A.MANIFEST_PATH.read_text(encoding="utf-8"))
     files = {f["name"]: f for f in m["files"]}
     assert m["dataset"]["doi"] == "10.17632/27x8mjm8k4.1"
@@ -118,5 +118,14 @@ def test_password_file_takes_precedence(tmp_path, monkeypatch):
     monkeypatch.setenv("RETAILIQ_PG_PASSWORD_FILE", str(pw))
     monkeypatch.setenv("RETAILIQ_PG_PASSWORD", "from-env")
     s = load_settings()
-    assert s.postgres.password == "from-file"
+    assert s.postgres.password == "from-file"  # noqa: S105 - test value, not a credential
     assert "from-file" not in repr(s.postgres)  # secrets are excluded from repr / logs
+
+
+def test_conninfo_escapes_quotes_and_backslashes():
+    import psycopg
+    from retailiq.config import PostgresSettings
+
+    tricky = "a'b\\c d"
+    info = PostgresSettings(password=tricky).conninfo()
+    assert psycopg.conninfo.conninfo_to_dict(info)["password"] == tricky

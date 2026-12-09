@@ -39,23 +39,27 @@ def raw_schema(entity: str) -> StructType:
 
 def read_source(spark: SparkSession, file_meta: dict, batch_id: str) -> DataFrame:
     entity = file_meta["entity"]
-    df = (spark.read.format("csv")
-          .option("header", "true")
-          .option("mode", "FAILFAST")          # malformed rows stop ingestion
-          .option("ignoreLeadingWhiteSpace", "false")
-          .option("ignoreTrailingWhiteSpace", "false")
-          .option("nullValue", None)
-          .option("emptyValue", "")
-          .schema(raw_schema(entity))
-          .load(file_meta["path"].replace("\\", "/")))
+    df = (
+        spark.read.format("csv")
+        .option("header", "true")
+        .option("mode", "FAILFAST")  # malformed rows stop ingestion
+        .option("ignoreLeadingWhiteSpace", "false")
+        .option("ignoreTrailingWhiteSpace", "false")
+        .option("nullValue", None)
+        .option("emptyValue", "")
+        .schema(raw_schema(entity))
+        .load(file_meta["path"].replace("\\", "/"))
+    )
     # File order is preserved by the scan: monotonically increasing ids follow byte offsets,
     # so a row_number over them reproduces the 1-based data row number.
     order = Window.orderBy(F.monotonically_increasing_id())
-    return (df.withColumn("_source_row_number", F.row_number().over(order))
-              .withColumn("_batch_id", F.lit(batch_id))
-              .withColumn("_source_file", F.lit(file_meta["name"]))
-              .withColumn("_source_sha256", F.lit(file_meta["sha256"]))
-              .withColumn("_ingested_at", F.current_timestamp()))
+    return (
+        df.withColumn("_source_row_number", F.row_number().over(order))
+        .withColumn("_batch_id", F.lit(batch_id))
+        .withColumn("_source_file", F.lit(file_meta["name"]))
+        .withColumn("_source_sha256", F.lit(file_meta["sha256"]))
+        .withColumn("_ingested_at", F.current_timestamp())
+    )
 
 
 def run(spark: SparkSession, settings: Settings, manifest: dict) -> dict:
@@ -65,10 +69,8 @@ def run(spark: SparkSession, settings: Settings, manifest: dict) -> dict:
         entity = file_meta["entity"]
         table_path = delta_io.path(settings, "bronze", TABLES[entity])
         df = read_source(spark, file_meta, batch_id)
-        delta_io.overwrite(df, table_path, partition_by=["_batch_id"],
-                           replace_where=f"_batch_id = '{batch_id}'")
-        written = (spark.read.format("delta").load(table_path)
-                   .where(F.col("_batch_id") == batch_id).count())
+        delta_io.overwrite(df, table_path, partition_by=["_batch_id"], replace_where=f"_batch_id = '{batch_id}'")
+        written = spark.read.format("delta").load(table_path).where(F.col("_batch_id") == batch_id).count()
         if written != file_meta["data_rows"]:
             raise BronzeCountError(f"bronze.{TABLES[entity]}: {written} rows != source {file_meta['data_rows']}")
         out[TABLES[entity]] = written

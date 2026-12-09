@@ -61,20 +61,30 @@ def init() -> None:
         pwfile = LOCAL / "initdb_pw.tmp"
         pwfile.write_text(password, encoding="utf-8")
         try:
-            _run(_bin("initdb"), "-D", str(PGDATA), "-U", SUPERUSER, "--auth=scram-sha-256",
-                 f"--pwfile={pwfile}", "--encoding=UTF8", "--locale=C")
+            _run(
+                _bin("initdb"),
+                "-D",
+                str(PGDATA),
+                "-U",
+                SUPERUSER,
+                "--auth=scram-sha-256",
+                f"--pwfile={pwfile}",
+                "--encoding=UTF8",
+                "--locale=C",
+            )
         finally:
             pwfile.unlink(missing_ok=True)
         with (PGDATA / "postgresql.conf").open("a", encoding="utf-8") as conf:
-            conf.write(f"\nlisten_addresses = '127.0.0.1'\nport = {PORT}\n"
-                       "shared_buffers = 512MB\nwork_mem = 64MB\nmaintenance_work_mem = 512MB\n"
-                       "max_wal_size = 4GB\n")
+            conf.write(
+                f"\nlisten_addresses = '127.0.0.1'\nport = {PORT}\n"
+                "shared_buffers = 512MB\nwork_mem = 64MB\nmaintenance_work_mem = 512MB\n"
+                "max_wal_size = 4GB\n"
+            )
         print(f"Initialised cluster at {PGDATA}")
     start()
     env = {**os.environ, "PGPASSWORD": password}
     psql = _bin("psql")
-    base = [psql, "-h", "127.0.0.1", "-p", PORT, "-U", SUPERUSER, "-d", "postgres", "-v", "ON_ERROR_STOP=1",
-            "-tAc"]
+    base = [psql, "-h", "127.0.0.1", "-p", PORT, "-U", SUPERUSER, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-tAc"]
     if not _run(*base, f"SELECT 1 FROM pg_roles WHERE rolname='{APP_USER}'", env=env).stdout.strip():
         _run(*base, f"CREATE ROLE {APP_USER} LOGIN PASSWORD '{password}'", env=env)
     if not _run(*base, f"SELECT 1 FROM pg_database WHERE datname='{APP_DB}'", env=env).stdout.strip():
@@ -87,7 +97,9 @@ def init() -> None:
         f'RETAILIQ_PG_DATABASE="{APP_DB}"\n'
         f'RETAILIQ_PG_USER="{APP_USER}"\n'
         f'RETAILIQ_PG_PASSWORD_FILE="{PASSWORD_FILE.as_posix()}"\n'
-        'RETAILIQ_PG_SSLMODE="disable"\n', encoding="utf-8")
+        'RETAILIQ_PG_SSLMODE="disable"\n',
+        encoding="utf-8",
+    )
     print(f"Database '{APP_DB}' ready; connection settings in {ENV_FILE}")
 
 
@@ -103,8 +115,11 @@ def start() -> None:
         return
     log_file = LOCAL / "postgres.log"
     # pg_ctl detaches the postmaster; Popen avoids waiting on inherited pipes on Windows.
-    subprocess.Popen([_bin("pg_ctl"), "-D", str(PGDATA), "-l", str(log_file), "start"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(
+        [_bin("pg_ctl"), "-D", str(PGDATA), "-l", str(log_file), "start"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     for _ in range(60):
         ready = _run(_bin("pg_isready"), "-h", "127.0.0.1", "-p", PORT, check=False)
         if ready.returncode == 0:

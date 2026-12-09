@@ -1,0 +1,7 @@
+# hadolint configuration for RetailIQ images
+failure-threshold: warning
+ignored:
+  # procps is pinned implicitly by the digest-pinned Debian base image.
+  - DL3008
+trustedRegistries:
+  - docker.io

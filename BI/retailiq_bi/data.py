@@ -20,11 +20,22 @@ from deltalake import DeltaTable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TABLES = {
-    "dim_date": "gold", "dim_store": "gold", "dim_product": "gold", "dim_price_status": "gold",
-    "fact_sales_line": "gold", "mart_store_division_weekly": "gold", "mart_inventory_risk_store_sku": "gold",
-    "forecast_backtest": "gold", "forecast_metrics": "gold", "forecast_future": "gold",
-    "forecast_model_registry": "gold", "mart_replenishment_store_division": "gold", "ops_dq_results": "gold",
-    "pipeline_runs": "ops", "table_versions": "ops", "reconciliation": "ops",
+    "dim_date": "gold",
+    "dim_store": "gold",
+    "dim_product": "gold",
+    "dim_price_status": "gold",
+    "fact_sales_line": "gold",
+    "mart_store_division_weekly": "gold",
+    "mart_inventory_risk_store_sku": "gold",
+    "forecast_backtest": "gold",
+    "forecast_metrics": "gold",
+    "forecast_future": "gold",
+    "forecast_model_registry": "gold",
+    "mart_replenishment_store_division": "gold",
+    "ops_dq_results": "gold",
+    "pipeline_runs": "ops",
+    "table_versions": "ops",
+    "reconciliation": "ops",
 }
 
 
