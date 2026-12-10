@@ -160,6 +160,7 @@ def write(
     val_window: tuple,
     test_window: tuple,
     feats: pd.DataFrame,
+    coverage: float | None = None,
 ) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     overall = metrics_df[metrics_df["level"] == "overall"]
@@ -298,6 +299,15 @@ def write(
         "of the champion by horizon (validation + test backtests), estimated on chain-aggregated residuals for this "
         "table. Store-level intervals are stored in `gold.forecast_future`. The first target week is partially observed "
         "in the source (5 trading days). Its partial actual is shown for reference, not as an accuracy test.",
+        "",
+        "Store-level intervals use scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon, because "
+        "count errors grow with the square root of the level. "
+        + (
+            f"**Calibration:** with quantiles fitted on the validation window, {coverage:.1%} of test-window actuals "
+            "fall inside the nominal 80% interval."
+            if coverage is not None
+            else ""
+        ),
         "",
         _md(fut, "{:,.1f}"),
         "",

@@ -63,27 +63,29 @@ def load_inputs(spark: SparkSession, settings: Settings) -> tuple[pd.DataFrame, 
     return feats, weekly_cal, weekly
 
 
-VOLUME_BUCKETS = 5
+def _scale(forecast: pd.Series) -> pd.Series:
+    """Poisson-type error scale for weekly unit counts: sqrt(max(forecast, 1))."""
+    return np.sqrt(np.maximum(forecast, 1.0))
 
 
-def empirical_intervals(backtest: pd.DataFrame, champion: str) -> tuple[pd.DataFrame, np.ndarray]:
-    """Residual quantiles by horizon and forecast-volume quintile.
+def empirical_intervals(backtest: pd.DataFrame, champion: str) -> pd.DataFrame:
+    """Quantiles of scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon.
 
-    Error spread grows with series volume, so pooling all series would give small series
-    absurdly wide intervals and large series too-narrow ones. Returns the quantile table
-    and the bucket edges used to assign future forecasts to a bucket.
+    Count errors grow roughly with the square root of the level, so scaling makes residuals
+    comparable across small and large series; additive residuals pooled by volume band were too
+    narrow for mid-size series in the lowest band. Interval = forecast + q * scale, clipped at 0.
     """
-    r = backtest[backtest["model"] == champion].assign(resid=lambda d: d["actual"] - d["forecast"])
-    _, edges = pd.qcut(r["forecast"], VOLUME_BUCKETS, retbins=True, duplicates="drop")
-    edges[0], edges[-1] = -np.inf, np.inf
-    r["bucket"] = pd.cut(r["forecast"], edges, labels=False)
-    q = (
-        r.groupby(["horizon", "bucket"])["resid"]
-        .quantile([0.1, 0.9])
-        .unstack()
-        .rename(columns={0.1: "q10", 0.9: "q90"})
-    )
-    return q, edges
+    r = backtest[backtest["model"] == champion]
+    z = (r["actual"] - r["forecast"]) / _scale(r["forecast"])
+    return z.groupby(r["horizon"]).quantile([0.1, 0.9]).unstack().rename(columns={0.1: "q10", 0.9: "q90"})
+
+
+def interval_coverage(backtest: pd.DataFrame, champion: str, q: pd.DataFrame) -> float:
+    """Share of backtest actuals inside the 80% interval (calibration check on the evaluation windows)."""
+    r = backtest[backtest["model"] == champion].join(q, on="horizon")
+    lo = np.clip(r["forecast"] + r["q10"] * _scale(r["forecast"]), 0, None)
+    hi = r["forecast"] + r["q90"] * _scale(r["forecast"])
+    return float(((r["actual"] >= lo) & (r["actual"] <= hi)).mean())
 
 
 def replenishment(future: pd.DataFrame, weekly: pd.DataFrame, data_end: pd.Timestamp) -> pd.DataFrame:
@@ -163,11 +165,13 @@ def run(spark: SparkSession, settings: Settings) -> dict:
 
     # Forward forecasts from the last complete week, refit on all observable data.
     future, model = M.fit_final(examples, spec, last_complete)
-    q, edges = empirical_intervals(backtest, champion)
-    future["bucket"] = pd.cut(future["forecast"], edges, labels=False)
-    future = future.join(q, on=["horizon", "bucket"]).drop(columns=["bucket"])
-    future["lo80"] = np.clip(future["forecast"] + future["q10"], 0, None)
-    future["hi80"] = np.clip(future["forecast"] + future["q90"], 0, None)
+    q = empirical_intervals(backtest, champion)
+    # Out-of-sample calibration: quantiles fitted on the validation window, coverage measured on the test window.
+    q_val = empirical_intervals(backtest[backtest["window"] == "validation"], champion)
+    coverage = interval_coverage(backtest[backtest["window"] == "test"], champion, q_val)
+    future = future.join(q, on="horizon")
+    future["lo80"] = np.clip(future["forecast"] + future["q10"] * _scale(future["forecast"]), 0, None)
+    future["hi80"] = np.clip(future["forecast"] + future["q90"] * _scale(future["forecast"]), 0, None)
     future = future.drop(columns=["q10", "q90"])
     partial = weekly[~weekly["is_complete_week"] & (weekly["week_start"] > last_complete)]
     future = future.merge(
@@ -227,6 +231,7 @@ def run(spark: SparkSession, settings: Settings) -> dict:
         (val_first, val_last),
         (test_first, last_complete),
         feats,
+        coverage,
     )
     test = overall[overall["window"] == "test"].set_index("model")
     summary = {
@@ -235,6 +240,7 @@ def run(spark: SparkSession, settings: Settings) -> dict:
         "test_wape": {k: round(float(v), 4) for k, v in test["wape"].items()},
         "backtest_rows": len(backtest),
         "future_rows": len(future),
+        "interval_coverage_test": round(coverage, 4),
     }
     log(LOGGER, "Forecasting complete", **summary)
     return summary

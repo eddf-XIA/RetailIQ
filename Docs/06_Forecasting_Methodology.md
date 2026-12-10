@@ -72,9 +72,12 @@ L2 1.0, seed 42), with no tuning on the test window.
 
 ## 6. Forward forecast and planning output
 
-From origin 2026-04-13, chain-total forecasts are about 1,950-1,990 units per week for 4 weeks. 80% intervals use
-empirical residual quantiles by horizon and forecast-volume quintile (store level), with a separate chain-level
-interval. The partially observed week of 2026-04-20 (5 of 7 days) shows 883 units.
+From origin 2026-04-13, chain-total forecasts are about 1,950-1,990 units per week for 4 weeks. Store-level 80%
+intervals use empirical quantiles of scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon,
+because count errors grow with the square root of the level. Fitted on the validation window, these intervals cover
+**82.7%** of test-window actuals (nominal 80%). A first version that pooled additive residuals by volume band was too
+narrow for mid-size series and was replaced (Doc 08, section 6). Chain-level intervals use chain-aggregated
+residuals. The partially observed week of 2026-04-20 (5 of 7 days) shows 883 units.
 
 `mart_replenishment_store_division` divides available units at 2026-04-24 by the mean weekly forecast. Of 116
 store-division series: 66 have 12-26 weeks of cover (hold or reduce inbound), 27 have more than 26 weeks (markdown or

@@ -132,6 +132,8 @@ Aggregated to chain x division (store forecasts summed), error falls because sto
 
 Origin: last complete week 2026-04-13. The 80% interval uses empirical residual quantiles of the champion by horizon (validation + test backtests), estimated on chain-aggregated residuals for this table. Store-level intervals are stored in `gold.forecast_future`. The first target week is partially observed in the source (5 trading days). Its partial actual is shown for reference, not as an accuracy test.
 
+Store-level intervals use scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon, because count errors grow with the square root of the level. **Calibration:** with quantiles fitted on the validation window, 82.7% of test-window actuals fall inside the nominal 80% interval.
+
 | target_week | horizon | forecast | chain_lo80 | chain_hi80 | partial_actual_units |
 | --- | --- | --- | --- | --- | --- |
 | 2026-04-20 | 1 | 1,948.7 | 1,171.2 | 2,843.1 | 883.0 |
