@@ -43,3 +43,4 @@ ignore = [
 # Report renderers hold long Markdown prose lines; code in them is formatter-wrapped.
 "Scripts/retailiq/quality/profiling.py" = ["E501"]
 "Scripts/retailiq/forecasting/report.py" = ["E501"]
+"Scripts/tools/build_presentation.py" = ["E501"]  # slide prose
