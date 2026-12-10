@@ -32,14 +32,14 @@ def render() -> None:
         c[0],
         "Available units on hand",
         theme.num(inv["available_units"]),
-        f"{theme.money(inv['available_retail_value'])} at current retail price",
+        f"{theme.money(inv['available_retail_value'])} at current selling price (retail value, not cost)",
         "focal",
     )
     theme.kpi(
         c[1],
         "Weeks of forecast cover",
         f"{cover['weeks_of_cover']:.1f}" if cover["weeks_of_cover"] == cover["weeks_of_cover"] else "n/a",
-        "available units / mean weekly forecast (next 4 weeks)",
+        "available units / mean weekly forecast, 3 full weeks after the stock date",
     )
     theme.kpi(
         c[2],
@@ -53,7 +53,7 @@ def render() -> None:
         c[3],
         "Units with no sale in 8 weeks",
         theme.num(inv["no_sale_8w_units"]),
-        f"{theme.pct(share)} of available units · {theme.money(inv['no_sale_8w_value'])}",
+        f"{theme.pct(share)} of available units · {theme.money(inv['no_sale_8w_value'])} retail value",
         "exception",
     )
 
@@ -61,7 +61,7 @@ def render() -> None:
     theme.finding(
         f"Inventory is heavy relative to near-term demand: <b>{cover['weeks_of_cover']:.1f} weeks</b> of "
         f"forecast cover across the selection ({theme.num(cover['available_units'])} available units against "
-        f"{theme.num(cover['forecast_next_4w'])} forecast for the next 4 weeks)."
+        f"{theme.num(cover['forecast_next_3w'])} forecast for the 3 full weeks after the stock date)."
     )
     theme.finding(
         f"Stock sits in the wrong places: <b>{theme.pct(share)}</b> of available units are in store-SKUs with "

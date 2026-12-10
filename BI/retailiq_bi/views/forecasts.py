@@ -78,7 +78,7 @@ def render() -> None:
         fig.add_trace(
             go.Scatter(
                 x=list(fwd["target_week"]) + list(fwd["target_week"])[::-1],
-                y=list(fwd["hi80_sum"]) + list(fwd["lo80_sum"])[::-1],
+                y=list(fwd["hi80"]) + list(fwd["lo80"])[::-1],
                 fill="toself",
                 fillcolor="rgba(49,91,205,0.12)",
                 line={"width": 0},

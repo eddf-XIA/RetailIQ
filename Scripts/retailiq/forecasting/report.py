@@ -186,6 +186,8 @@ def write(
     both = M.metrics(backtest, ["model"])[["model", "n", "actual_units", "mae", "rmse", "wape", "bias"]].sort_values(
         "wape"
     )
+    n_test = ((backtest["model"] == champion) & (backtest["window"] == "test")).sum()
+    n_chain_weeks = backtest[(backtest["model"] == champion) & (backtest["horizon"] == 1)]["target_week"].nunique()
     mv_val = overall[(overall["window"] == "validation") & (overall["model"] == "moving_avg_8w")].iloc[0]
     ch_val = overall[(overall["window"] == "validation") & (overall["model"] == champion)].iloc[0]
     fut = chain_future(backtest, future, champion)
@@ -195,7 +197,7 @@ def write(
         .agg(
             series=("store", "count"),
             available_units=("eow_available_units", "sum"),
-            forecast_next_4w=("forecast_units_next_4w", "sum"),
+            forecast_next_3w=("forecast_units_next_3w", "sum"),
         )
         .reset_index()
     )
@@ -234,7 +236,7 @@ def write(
         "",
         _md(ov),
         "",
-        f"On the test window the champion's WAPE is **{champ_test['wape']:.1%}**, against **{best_baseline['wape']:.1%}** "
+        f"**Test window only:** the champion's WAPE is **{champ_test['wape']:.1%}**, against **{best_baseline['wape']:.1%}** "
         f"for the best baseline ({best_baseline['model']}): "
         + (
             f"a relative reduction of {1 - champ_test['wape'] / best_baseline['wape']:.1%}."
@@ -246,14 +248,17 @@ def write(
         "Inventory coverage is left-censored early in the history (store-SKUs enter the feed at their first "
         "recorded change), which limits how much these features can contribute.",
         "",
-        "Both evaluation windows together (16 target weeks, a seasonal transition plus a stable period):",
+        "**Validation and test windows combined** (16 target weeks: a seasonal transition plus a stable period). Note "
+        "that the champion was selected on the validation window, so the combined figure is not a pure out-of-sample "
+        "estimate; the test-window figure above is.",
         "",
         _md(both),
         "",
         f"Read together: the validation window spans the post-holiday drop, where moving averages carry the "
         f"December peak forward (moving_avg_8w bias {mv_val['bias']:+.1%}), while the champion's calendar-aware "
-        f"model stays near unbiased ({ch_val['bias']:+.1%}). In the stable spring test window the long moving average "
-        f"is competitive. The champion's value is **robustness across regime changes**. It does not win every window.",
+        f"model stays near unbiased ({ch_val['bias']:+.1%}). In the stable spring test window the 8-week moving average "
+        f"is slightly **more** accurate than the champion. The champion's value is **robustness across regime changes**; "
+        f"it does not win every window.",
         "",
         "![WAPE by model](wape_by_model.png)",
         "",
@@ -295,16 +300,21 @@ def write(
         "",
         "## 7. Forward forecast (all stores)",
         "",
-        f"Origin: last complete week {test_window[1].date()}. The 80% interval uses empirical residual quantiles "
-        "of the champion by horizon (validation + test backtests), estimated on chain-aggregated residuals for this "
-        "table. Store-level intervals are stored in `gold.forecast_future`. The first target week is partially observed "
-        "in the source (5 trading days). Its partial actual is shown for reference, not as an accuracy test.",
+        f"Origin: last complete week {test_window[1].date()}. The chain-level 80% interval in this table comes from "
+        "empirical quantiles of **chain-aggregated** backtest residuals by horizon (validation + test); it is not a sum "
+        f"of store-level bounds, and with only {n_chain_weeks} chain-weeks per horizon it is indicative, not calibrated. Store-level intervals are stored in `gold.forecast_future`. The first target week is "
+        "partially observed in the source (5 trading days). Its partial actual is shown for reference, not as an "
+        "accuracy test.",
         "",
         "Store-level intervals use scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon, because "
         "count errors grow with the square root of the level. "
         + (
-            f"**Calibration:** with quantiles fitted on the validation window, {coverage:.1%} of test-window actuals "
-            "fall inside the nominal 80% interval."
+            f"**Calibration check:** with quantiles fitted on the validation window, {coverage:.1%} of the "
+            f"{int(n_test)} test-window store-division-week forecasts fall inside their nominal 80% interval. "
+            "Limitations: one 8-week test window; the cells are not independent (the same series and target weeks recur "
+            "across horizons 1-4), so the effective sample is much smaller than the cell count; coverage is marginal "
+            "(one series, one week), not joint across weeks or stores; and the forward intervals use quantiles refit on "
+            "both windows. Store-level weekly bounds must not be summed into multi-week or chain totals."
             if coverage is not None
             else ""
         ),
@@ -313,7 +323,9 @@ def write(
         "",
         "## 8. Replenishment planning view (decision support)",
         "",
-        "Weeks of cover = available units at the data end date / mean weekly forecast for the next 4 weeks.",
+        "Weeks of cover = available units at the end of the data end date / mean weekly forecast for the full target "
+        "weeks that start **after** that date (horizons 2-4). The week containing the data end date is excluded because "
+        "most of its days precede the stock snapshot.",
         "The action bands (<4, 4-12, 12-26, >26 weeks) are configurable planning parameters. Supplier lead times "
         "and order costs are not in the source, so these are recommendations to review, not measured savings.",
         "",

@@ -102,18 +102,23 @@ def replenishment(future: pd.DataFrame, weekly: pd.DataFrame, data_end: pd.Times
         .mean()
         .rename("actual_weekly_units_8w")
     )
-    fc = future.groupby(["store", "division"]).agg(
-        forecast_units_next_4w=("forecast", "sum"),
+    # Align demand with the stock snapshot: on-hand is measured at the end of the data end date, so only
+    # target weeks that start after it count. The week containing the data end date (horizon 1 here,
+    # 5 of 7 days already elapsed) is excluded rather than pro-rated. Per-week prediction intervals are
+    # not summed: a sum of marginal bounds is not a calibrated multi-week interval.
+    after = future[pd.to_datetime(future["target_week"]) > data_end]
+    fc = after.groupby(["store", "division"]).agg(
+        forecast_units_next_3w=("forecast", "sum"),
         forecast_weekly_units=("forecast", "mean"),
-        forecast_lo80_next_4w=("lo80", "sum"),
-        forecast_hi80_next_4w=("hi80", "sum"),
+        forecast_weeks_used=("target_week", "nunique"),
+        demand_window_start=("target_week", "min"),
     )
     out = position.merge(fc, on=["store", "division"], how="outer").merge(recent, on=["store", "division"], how="left")
     out = out.fillna({"eow_available_units": 0, "eow_available_retail_value": 0})
     out["weeks_of_cover_forecast"] = np.where(
         out["forecast_weekly_units"] > 0, out["eow_available_units"] / out["forecast_weekly_units"], np.nan
     )
-    out["units_short_vs_4w_forecast"] = np.maximum(out["forecast_units_next_4w"] - out["eow_available_units"], 0)
+    out["units_short_vs_3w_forecast"] = np.maximum(out["forecast_units_next_3w"] - out["eow_available_units"], 0)
 
     def action(row: pd.Series) -> str:
         if not row["forecast_weekly_units"] >= MIN_WEEKLY_UNITS:

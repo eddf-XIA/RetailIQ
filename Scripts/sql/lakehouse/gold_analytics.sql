@@ -116,7 +116,7 @@ ORDER BY wape;
 -- @query g11_replenishment_actions: Planning actions by division (weeks of forecast cover)
 SELECT division, planning_action, COUNT(*) AS store_series,
        SUM(eow_available_units) AS available_units,
-       ROUND(SUM(forecast_units_next_4w), 0) AS forecast_units_next_4w,
+       ROUND(SUM(forecast_units_next_3w), 0) AS forecast_units_next_3w,
        ROUND(PERCENTILE(weeks_of_cover_forecast, 0.5), 1) AS median_weeks_of_cover
 FROM mart_replenishment_store_division
 GROUP BY division, planning_action

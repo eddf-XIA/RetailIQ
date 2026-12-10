@@ -26,7 +26,11 @@ def render() -> None:
     cover = state.q(Q.forecast_cover, f)
     c = st.columns(4)
     theme.kpi(
-        c[0], "Available units", theme.num(inv["available_units"]), theme.money(inv["available_retail_value"]), "focal"
+        c[0],
+        "Available units",
+        theme.num(inv["available_units"]),
+        theme.money(inv["available_retail_value"]) + " retail value",
+        "focal",
     )
     theme.kpi(c[1], "Weeks of forecast cover", f"{cover['weeks_of_cover']:.1f}", "all selected store-divisions")
     theme.kpi(c[2], "Out of stock with recent demand", theme.num(inv["oos_recent_demand"]), "store-SKUs", "exception")
@@ -100,9 +104,8 @@ def render() -> None:
             "division": "Division",
             "planning_action": "Planning action",
             "available_units": st.column_config.NumberColumn("Available units", format="%,d"),
-            "forecast_next_4w": st.column_config.NumberColumn("Forecast, next 4 wks", format="%.1f"),
-            "forecast_lo80_next_4w": st.column_config.NumberColumn("Low (80%)", format="%.1f"),
-            "forecast_hi80_next_4w": st.column_config.NumberColumn("High (80%)", format="%.1f"),
+            "forecast_next_3w": st.column_config.NumberColumn("Forecast, 3 wks after as-of", format="%.1f"),
+            "demand_window_start": st.column_config.DateColumn("Demand window from"),
             "actual_weekly_units_8w": st.column_config.NumberColumn("Actual / wk, last 8", format="%.1f"),
             "weeks_of_cover": st.column_config.NumberColumn("Weeks of cover", format="%.1f"),
             "available_retail_value": st.column_config.NumberColumn("Available retail value", format="$%,.0f"),
@@ -114,14 +117,15 @@ def render() -> None:
         "not in the source data, so these are review prompts, not optimized orders."
     )
 
-    st.subheader("Rebalancing opportunities")
+    st.subheader("Potential transfer sources")
     t = state.q(Q.transfer_summary, f)
     if t["oos_store_skus"]:
         share = t["with_idle_elsewhere"] / t["oos_store_skus"]
         theme.finding(
             f"<b>{theme.num(t['with_idle_elsewhere'])}</b> of {theme.num(t['oos_store_skus'])} out-of-stock "
-            f"store-SKUs ({theme.pct(share)}) have the same SKU idle or in excess at another store. Those "
-            f"store-SKUs sold <b>{theme.num(t['coverable_units'])}</b> units in the last 4 weeks."
+            f"store-SKUs ({theme.pct(share)}) have the same SKU idle or in excess at another store, a potential "
+            f"transfer source. Those store-SKUs sold <b>{theme.num(t['units_with_potential_source'])}</b> units in the "
+            "last 4 weeks."
         )
     cand = state.q(Q.transfer_candidates, f, 500)
     st.dataframe(
@@ -141,8 +145,9 @@ def render() -> None:
         },
     )
     theme.note(
-        "Transfer candidates are review prompts: transfer costs, size runs and store clusters are not in the "
-        "source data."
+        "This is a screen for potential transfers, not an allocation plan: one source store can appear for several "
+        "shortages, idle units are not netted against all requests, and transfer costs, distances, size runs and "
+        "store clusters are not in the source data."
     )
 
     st.subheader("Store-SKU exceptions")

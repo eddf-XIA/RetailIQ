@@ -183,7 +183,7 @@ def forecast_cover(con: duckdb.DuckDBPyConnection, f: Filters) -> pd.Series:
     return query(
         con,
         f"""
-        SELECT SUM(eow_available_units) AS available_units, SUM(forecast_units_next_4w) AS forecast_next_4w,
+        SELECT SUM(eow_available_units) AS available_units, SUM(forecast_units_next_3w) AS forecast_next_3w,
                SUM(eow_available_units) / NULLIF(SUM(forecast_weekly_units), 0) AS weeks_of_cover
         FROM mart_replenishment_store_division WHERE {where}""",
         params,
@@ -244,7 +244,8 @@ def transfer_summary(con: duckdb.DuckDBPyConnection, f: Filters) -> pd.Series:
                                                                   AND i.store <> o.store)) AS with_idle_elsewhere,
                SUM(units_last_4w) AS oos_units_last_4w,
                SUM(units_last_4w) FILTER (WHERE EXISTS (SELECT 1 FROM idle i WHERE i.product_no = o.product_no
-                                                                          AND i.store <> o.store)) AS coverable_units
+                                                                          AND i.store <> o.store))
+                   AS units_with_potential_source
         FROM oos o""",
         params,
     ).iloc[0]
@@ -274,9 +275,8 @@ def replenishment(con: duckdb.DuckDBPyConnection, f: Filters) -> pd.DataFrame:
         con,
         f"""
         SELECT store, division, planning_action, eow_available_units AS available_units,
-               ROUND(forecast_units_next_4w, 1) AS forecast_next_4w,
-               ROUND(forecast_lo80_next_4w, 1) AS forecast_lo80_next_4w,
-               ROUND(forecast_hi80_next_4w, 1) AS forecast_hi80_next_4w,
+               ROUND(forecast_units_next_3w, 1) AS forecast_next_3w,
+               demand_window_start,
                ROUND(actual_weekly_units_8w, 1) AS actual_weekly_units_8w,
                ROUND(weeks_of_cover_forecast, 1) AS weeks_of_cover, eow_available_retail_value AS available_retail_value
         FROM mart_replenishment_store_division WHERE {where}
@@ -331,7 +331,7 @@ def forecast_forward(con: duckdb.DuckDBPyConnection, f: Filters) -> pd.DataFrame
     return query(
         con,
         f"""
-        SELECT target_week, horizon, SUM(forecast) AS forecast, SUM(lo80) AS lo80_sum, SUM(hi80) AS hi80_sum,
+        SELECT target_week, horizon, SUM(forecast) AS forecast, SUM(lo80) AS lo80, SUM(hi80) AS hi80,
                SUM(partial_actual_units) AS partial_actual_units, MAX(partial_actual_days) AS partial_actual_days
         FROM forecast_future WHERE {where} GROUP BY 1, 2 ORDER BY 1""",
         params,
