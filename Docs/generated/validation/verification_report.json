@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-10T00:17:17+00:00",
+  "generated_at": "2026-12-10T00:23:18+00:00",
   "batch_id": "mendeley-27x8mjm8k4-v1-a0e2ea857009",
-  "seconds": 10.9,
+  "seconds": 10.2,
   "summary": {
-    "PASS": 57
+    "PASS": 58
   },
   "results": [
     {
@@ -349,6 +349,14 @@
       "expected": "321",
       "actual": "321",
       "method": "state at data end < 0"
+    },
+    {
+      "category": "dashboard",
+      "check": "Out-of-stock store-SKUs whose SKU is idle at another store",
+      "status": "PASS",
+      "expected": "2893",
+      "actual": "2893",
+      "method": "set logic over bisect-derived end positions and raw 8-week sales"
     },
     {
       "category": "dashboard",

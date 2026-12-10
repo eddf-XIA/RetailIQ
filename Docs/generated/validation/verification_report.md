@@ -1,10 +1,10 @@
 # Independent verification report
 
-Generated 2026-12-10T00:17:17+00:00 by `python -m verification.verify_all` for batch `mendeley-27x8mjm8k4-v1-a0e2ea857009` in 10.9s.
+Generated 2026-12-10T00:23:18+00:00 by `python -m verification.verify_all` for batch `mendeley-27x8mjm8k4-v1-a0e2ea857009` in 10.2s.
 
 Reference values come from the raw source files through `verification/reference.py` (Python standard library only, no pipeline code). Delta tables are read with delta-rs instead of Spark; PostgreSQL is checked with independent SQL.
 
-**Summary:** {'PASS': 57}
+**Summary:** {'PASS': 58}
 
 | Category | Check | Status | Expected | Actual | Method |
 | --- | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@ Reference values come from the raw source files through `verification/reference.
 | dashboard | Available units at data end | **PASS** | 37576 | 37576 | bisect lookup of the state covering the data end date, clipped at 0 |
 | dashboard | Out-of-stock store-SKUs with demand in the last 4 weeks | **PASS** | 3191 | 3191 | state at data end <= 0 and raw units in last 28 days > 0 |
 | dashboard | Negative book-stock store-SKUs | **PASS** | 321 | 321 | state at data end < 0 |
+| dashboard | Out-of-stock store-SKUs whose SKU is idle at another store | **PASS** | 2893 | 2893 | set logic over bisect-derived end positions and raw 8-week sales |
 | dashboard | Top-5 store ranking | **PASS** | ['STR-1006', 'STR-1229', 'STR-1080', 'STR-1194', 'STR-1010'] | ['STR-1006', 'STR-1229', 'STR-1080', 'STR-1194', 'STR-1010'] | sorted raw Decimal sums by store |
 | dashboard | Division filter: Junior Apparel gross units | **PASS** | 18979 | 18979 | raw sum restricted to the division |
 | postgres | sales_line rows | **PASS** | 125751 | 125751 | count(*) |
