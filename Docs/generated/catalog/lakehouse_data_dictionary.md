@@ -703,7 +703,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_backtest
 
 - Grain: One row per window x origin x target week x horizon x series x model
-- Rows: **37,120** · Delta version 1 · partitioned by none
+- Rows: **37,120** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -733,7 +733,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_metrics
 
 - Grain: One row per window x model x breakdown level x segment
-- Rows: **510** · Delta version 1 · partitioned by none
+- Rows: **510** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -765,7 +765,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_future
 
 - Grain: One row per series x forward target week (champion model)
-- Rows: **464** · Delta version 1 · partitioned by none
+- Rows: **464** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -795,7 +795,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_model_registry
 
 - Grain: One row per evaluated model
-- Rows: **5** · Delta version 1 · partitioned by none
+- Rows: **5** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -825,7 +825,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.mart_replenishment_store_division
 
 - Grain: One row per store x division as of the data end date
-- Rows: **116** · Delta version 1 · partitioned by none
+- Rows: **116** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -891,7 +891,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## ops.pipeline_runs
 
 - Grain: One row per pipeline run
-- Rows: **2** · Delta version 1 · partitioned by none
+- Rows: **3** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -907,7 +907,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## ops.table_versions
 
 - Grain: One row per Delta table per pipeline run
-- Rows: **42** · Delta version 1 · partitioned by none
+- Rows: **63** · Delta version 2 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
