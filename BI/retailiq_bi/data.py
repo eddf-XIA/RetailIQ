@@ -11,6 +11,7 @@ service account through Application Default Credentials).
 
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -89,3 +90,14 @@ def table_version(root: str, layer: str, table: str) -> int | None:
         return DeltaTable(_table_uri(root, layer, table)).version()
     except Exception:  # noqa: BLE001
         return None
+
+
+def lakehouse_fingerprint(root: str | None = None) -> str:
+    """Identify the current state of every served table by its Delta version.
+
+    Every pipeline write (overwrite, MERGE, append) commits a new Delta version, so the
+    fingerprint changes whenever the Lakehouse changes. It only reads the transaction logs.
+    """
+    root = root or lakehouse_root()
+    parts = [f"{layer}.{table}={table_version(root, layer, table)}" for table, layer in sorted(TABLES.items())]
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
