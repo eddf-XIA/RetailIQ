@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (git-ignored) and fill in an authorized project.
+project_id  = "your-gcp-project-id"
+region      = "us-central1"
+environment = "prod"
+
+# Set true after `deploy.sh build` has pushed images for image_tag.
+deploy_services = false
+image_tag       = "latest"
+
+db_tier                = "db-g1-small"
+db_deletion_protection = true
+
+dashboard_public   = false
+dashboard_invokers = ["group:retailiq-team@example.edu"]
+
+# Optional budget alert
+billing_account_id = ""
+monthly_budget_usd = 50

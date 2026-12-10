@@ -54,3 +54,8 @@ Thumbs.db
 .vscode/
 .idea/
 ~$*
+
+# deployment settings with project identifiers
+*.env
+!*.env.example
+Scripts/infra/gcp/deploy.env

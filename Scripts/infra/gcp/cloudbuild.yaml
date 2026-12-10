@@ -1,0 +1,20 @@
+# Cloud Build: build and push the RetailIQ images to Artifact Registry.
+# Invoked by `deploy.sh build` with _REGISTRY and _TAG substitutions; build context = repo root.
+steps:
+  - id: pipeline
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Docker/pipeline.Dockerfile", "-t", "${_REGISTRY}/pipeline:${_TAG}", "."]
+  - id: dashboard
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-f", "Docker/dashboard.Dockerfile", "-t", "${_REGISTRY}/dashboard:${_TAG}", "."]
+images:
+  - ${_REGISTRY}/pipeline:${_TAG}
+  - ${_REGISTRY}/dashboard:${_TAG}
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+timeout: 1800s
+substitutions:
+  _REGISTRY: us-central1-docker.pkg.dev/PROJECT/retailiq-prod
+  _TAG: latest
