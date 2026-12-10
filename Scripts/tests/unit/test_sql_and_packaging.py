@@ -42,8 +42,8 @@ def test_analytics_queries_parse_and_use_windows():
 def test_no_secrets_or_data_files_are_tracked():
     try:
         # git is resolved from PATH on developer machines and CI runners.
-        result = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True)  # noqa: S607
-        tracked = result.stdout.split()
+        result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True)  # noqa: S607
+        tracked = [f for f in result.stdout.split("\x00") if f]  # NUL-separated: names may contain spaces
     except (OSError, subprocess.CalledProcessError):
         return  # not a git checkout (e.g., unpacked submission archive)
     forbidden = [f for f in tracked if re.search(r"(^|/)\.env$|\.tfstate|credentials.*\.json|pg_password|\.pem$", f)]

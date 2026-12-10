@@ -561,12 +561,13 @@ def run(skip_postgres: bool = False) -> int:
     # 11. Secrets and packaging --------------------------------------------------------------
     try:
         tracked = subprocess.run(
-            ["git", "ls-files"],
+            ["git", "ls-files", "-z"],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,  # noqa: S607
             check=True,
-        ).stdout.split()
+        ).stdout.split("\x00")
+        tracked = [f for f in tracked if f]  # NUL-separated: file names may contain spaces
         bad = [
             f
             for f in tracked
