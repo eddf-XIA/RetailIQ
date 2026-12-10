@@ -49,7 +49,7 @@ def _save(fig: plt.Figure, out: Path, name: str) -> str:
 
 
 def _delta(settings: Settings, layer: str, table: str) -> pd.DataFrame:
-    return DeltaTable(settings.lake_path(layer, table).replace("\\", "/")).to_pandas()
+    return DeltaTable(settings.lake_path(layer, table).replace("\\", "/")).to_pyarrow_dataset().to_table().to_pandas()
 
 
 def run(settings: Settings) -> dict:

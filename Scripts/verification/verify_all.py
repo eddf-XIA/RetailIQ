@@ -24,6 +24,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
 import yaml
 from deltalake import DeltaTable
 from retailiq.config import REPO_ROOT, load_settings
@@ -82,7 +83,8 @@ class Verifier:
 
 
 def _delta(settings, layer: str, table: str, columns: list[str] | None = None) -> pd.DataFrame:
-    return DeltaTable(settings.lake_path(layer, table).replace("\\", "/")).to_pandas(columns=columns)
+    dt = DeltaTable(settings.lake_path(layer, table).replace("\\", "/"))
+    return dt.to_pyarrow_dataset().to_table(columns=columns).to_pandas()
 
 
 def _money(x) -> Decimal:
@@ -158,21 +160,21 @@ def run(skip_postgres: bool = False) -> int:
     )
 
     # 3. Schema --------------------------------------------------------------------------
-    bronze_cols = [
-        c
-        for c in DeltaTable(settings.lake_path("bronze", "sales_raw").replace("\\", "/")).schema().to_arrow().names
-        if not c.startswith("_")
-    ]
+    def arrow_schema(layer: str, table: str) -> pa.Schema:
+        return pa.schema(DeltaTable(settings.lake_path(layer, table).replace("\\", "/")).schema().to_arrow())
+
+    bronze_cols = [c for c in arrow_schema("bronze", "sales_raw").names if not c.startswith("_")]
     normalised = [re.sub(r"[^a-z0-9]+", "_", h.lower()).strip("_") for h in ref.header["sales"]]
+    # The data contract documents exactly one rename: "Reason of Return" -> return_reason.
+    documented = {"reason_of_return": "return_reason"}
     v.check(
         "schema",
-        "bronze.sales_raw columns mirror the source header (normalised)",
-        normalised,
+        "bronze.sales_raw columns map 1:1, in order, to the source header",
+        [documented.get(c, c) for c in normalised],
         bronze_cols,
-        "header text lower-cased, non-alphanumerics -> _",
+        "normalised header + the single documented contract rename",
     )
-    silver_schema = DeltaTable(settings.lake_path("silver", "sales_line").replace("\\", "/")).schema().to_arrow()
-    types = {f.name: str(f.type) for f in silver_schema}
+    types = {f.name: str(f.type) for f in arrow_schema("silver", "sales_line")}
     v.check(
         "schema",
         "silver.sales_line typed columns",

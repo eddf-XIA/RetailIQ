@@ -1,0 +1,98 @@
+erDiagram
+  CATEGORY {
+    smallint category_id PK
+    smallint division_id FK
+    text category_name UK
+  }
+  DIVISION {
+    smallint division_id PK
+    text division_name UK
+  }
+  INVENTORY_STATE {
+    bigint inventory_state_id PK
+    smallint store_id FK
+    integer product_id FK
+    smallint channel_id FK
+    smallint price_status_id FK
+    date valid_from
+    date valid_to
+    integer qty_on_hand
+    numeric unit_selling_price
+    numeric unit_cost_price
+    numeric retail_value
+    numeric cost_value
+    text batch_id FK
+    bigint source_row_number
+  }
+  PRICE_STATUS {
+    smallint price_status_id PK
+    text status_name UK
+    boolean is_discounted
+    smallint discount_rank UK
+  }
+  PRODUCT {
+    integer product_id PK
+    text product_no UK
+    text product_description
+    integer segment_id FK
+    smallint supplier_id FK
+    timestamp_with_time_zone updated_at
+  }
+  SALES_CHANNEL {
+    smallint channel_id PK
+    text channel_name UK
+  }
+  SALES_LINE {
+    bigint sales_line_id PK
+    date transaction_date
+    smallint store_id FK
+    integer product_id FK
+    smallint channel_id FK
+    smallint price_status_id FK
+    boolean is_return
+    text return_reason
+    numeric qty_sold
+    numeric sales_amount
+    numeric cogs
+    integer transaction_count
+    text batch_id FK
+    bigint source_row_number
+  }
+  SEGMENT {
+    integer segment_id PK
+    text segment_code UK
+    text segment_label
+    smallint subcategory_id FK
+  }
+  STORE {
+    smallint store_id PK
+    text store_code UK
+    smallint store_format_id FK
+  }
+  STORE_FORMAT {
+    smallint store_format_id PK
+    text format_name UK
+  }
+  SUBCATEGORY {
+    smallint subcategory_id PK
+    smallint category_id FK
+    text subcategory_name UK
+  }
+  SUPPLIER {
+    smallint supplier_id PK
+    text supplier_code UK
+  }
+  DIVISION ||--o{ CATEGORY : "division_id"
+  SALES_CHANNEL ||--o{ INVENTORY_STATE : "channel_id"
+  PRICE_STATUS ||--o{ INVENTORY_STATE : "price_status_id"
+  PRODUCT ||--o{ INVENTORY_STATE : "product_id"
+  STORE ||--o{ INVENTORY_STATE : "store_id"
+  SEGMENT ||--o{ PRODUCT : "segment_id"
+  SUPPLIER ||--o{ PRODUCT : "supplier_id"
+  SALES_CHANNEL ||--o{ SALES_LINE : "channel_id"
+  PRICE_STATUS ||--o{ SALES_LINE : "price_status_id"
+  PRODUCT ||--o{ SALES_LINE : "product_id"
+  STORE ||--o{ SALES_LINE : "store_id"
+  SUBCATEGORY ||--o{ SEGMENT : "subcategory_id"
+  STORE_FORMAT |o--o{ STORE : "store_format_id"
+  CATEGORY ||--o{ SUBCATEGORY : "category_id"

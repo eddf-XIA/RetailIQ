@@ -1,0 +1,41 @@
+flowchart LR
+  subgraph SRC["Source (public, CC BY 4.0)"]
+    M["Mendeley Data REST API<br/>Retail Transactions and Stocks Data v1<br/>2 CSV files, 410,506 rows"]
+  end
+
+  subgraph ING["1 Ingestion and governance (Python)"]
+    A["acquire<br/>requests + retries<br/>SHA-256 pinned contract"]
+    L[("Landing zone<br/>immutable files + manifest")]
+    P["profile<br/>pandera contracts<br/>36 data-quality checks"]
+  end
+
+  subgraph OLTP["2 Operational store"]
+    PG[("PostgreSQL 17<br/>3NF retail schema<br/>PK / FK / UNIQUE / CHECK / EXCLUDE")]
+  end
+
+  subgraph LH["3 Lakehouse (Spark 4.2 + Delta Lake 4.4)"]
+    B[("Bronze<br/>raw text + lineage")]
+    S[("Silver<br/>typed, validated, MERGE")]
+    G[("Gold<br/>star schema, marts, features")]
+    F["forecast<br/>scikit-learn rolling-origin"]
+    R["reconcile<br/>cross-layer checks"]
+  end
+
+  subgraph BI["4 Delivery"]
+    D["Streamlit dashboard<br/>delta-rs + DuckDB SQL"]
+    V["Independent verification<br/>stdlib reference values"]
+  end
+
+  subgraph OPS["5 DevOps"]
+    C["Docker Compose<br/>GitHub Actions CI/E2E<br/>Terraform + gcloud (GCP)"]
+  end
+
+  M --> A --> L --> P
+  P --> PG
+  L --> B --> S --> G --> F --> G
+  G --> R
+  PG --> R
+  G --> D
+  G --> V
+  PG --> V
+  L --> V

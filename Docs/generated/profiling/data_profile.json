@@ -10,8 +10,8 @@
       "data_rows": 125751,
       "retrieval": "remote",
       "source_url": "https://data.mendeley.com/public-files/datasets/27x8mjm8k4/files/0f2e12a6-6110-4bda-b343-63a76234fa02/file_downloaded",
-      "retrieved_at": "2026-12-09T22:40:32+00:00",
-      "reused_existing": false
+      "retrieved_at": "2026-12-10T00:09:01+00:00",
+      "reused_existing": true
     },
     {
       "name": "retail_inventory_ml_apl.csv",
@@ -22,8 +22,8 @@
       "data_rows": 284755,
       "retrieval": "remote",
       "source_url": "https://data.mendeley.com/public-files/datasets/27x8mjm8k4/files/6cdf316b-453e-482d-a9df-142262cfc6f6/file_downloaded",
-      "retrieved_at": "2026-12-09T22:40:43+00:00",
-      "reused_existing": false
+      "retrieved_at": "2026-12-10T00:09:01+00:00",
+      "reused_existing": true
     }
   ],
   "columns": {

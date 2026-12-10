@@ -1,0 +1,31 @@
+flowchart LR
+  API["Mendeley Data API"]
+  subgraph GCP["Google Cloud project (Terraform-managed)"]
+    direction LR
+    AR["Artifact Registry<br/>pipeline + dashboard images"]
+    SM["Secret Manager<br/>DB password"]
+    subgraph RUNJ["Cloud Run jobs (pipeline image, SA: pipeline)"]
+      J1["ingest<br/>acquire, profile, OLTP load"]
+      J2["eda"]
+      J3["verify"]
+    end
+    GCSL[("GCS landing<br/>versioned, private")]
+    SQL[("Cloud SQL<br/>PostgreSQL 17<br/>connector only")]
+    subgraph DP["Dataproc Serverless runtime 4.0 (SA: spark, VPC + PGA)"]
+      SP["Spark 4.2 + Delta 4.4<br/>Bronze, Silver, Gold,<br/>forecast, reconcile"]
+    end
+    GCSH[("GCS lakehouse<br/>Delta tables + reports")]
+    CR["Cloud Run service<br/>Streamlit dashboard<br/>scale to zero, SA: dashboard"]
+  end
+  U["Planners and executives"]
+
+  API --> J1 --> GCSL
+  J1 --> SQL
+  SM -. mounted file .-> J1
+  GCSL --> SP --> GCSH
+  GCSH --> J2
+  GCSH --> J3
+  SQL --> J3
+  GCSH --> CR --> U
+  AR -. images .-> RUNJ
+  AR -. images .-> CR

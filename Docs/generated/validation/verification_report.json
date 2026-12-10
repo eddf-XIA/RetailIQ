@@ -1,0 +1,466 @@
+{
+  "generated_at": "2026-12-10T00:17:17+00:00",
+  "batch_id": "mendeley-27x8mjm8k4-v1-a0e2ea857009",
+  "seconds": 10.9,
+  "summary": {
+    "PASS": 57
+  },
+  "results": [
+    {
+      "category": "source integrity",
+      "check": "retail_sales_ml_apl.csv SHA-256 = pinned contract",
+      "status": "PASS",
+      "expected": "da4763939baed1f46bfca7e893f9512a0294544494b1e794e5b8f2c59efbd2a1",
+      "actual": "da4763939baed1f46bfca7e893f9512a0294544494b1e794e5b8f2c59efbd2a1",
+      "method": "hashlib over the landed bytes vs source_manifest.yaml"
+    },
+    {
+      "category": "source integrity",
+      "check": "retail_sales_ml_apl.csv data rows = pinned contract",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "csv module row count"
+    },
+    {
+      "category": "source integrity",
+      "check": "retail_inventory_ml_apl.csv SHA-256 = pinned contract",
+      "status": "PASS",
+      "expected": "c765678a26c2d024e8300b8f5b4a67cb2e2bde6e24213f202914557d000ce37d",
+      "actual": "c765678a26c2d024e8300b8f5b4a67cb2e2bde6e24213f202914557d000ce37d",
+      "method": "hashlib over the landed bytes vs source_manifest.yaml"
+    },
+    {
+      "category": "source integrity",
+      "check": "retail_inventory_ml_apl.csv data rows = pinned contract",
+      "status": "PASS",
+      "expected": "284755",
+      "actual": "284755",
+      "method": "csv module row count"
+    },
+    {
+      "category": "source integrity",
+      "check": "retail_sales_ml_apl.csv SHA-256 = Mendeley API (live)",
+      "status": "PASS",
+      "expected": "da4763939baed1f46bfca7e893f9512a0294544494b1e794e5b8f2c59efbd2a1",
+      "actual": "da4763939baed1f46bfca7e893f9512a0294544494b1e794e5b8f2c59efbd2a1",
+      "method": "public-api/datasets/27x8mjm8k4/files"
+    },
+    {
+      "category": "source integrity",
+      "check": "retail_inventory_ml_apl.csv SHA-256 = Mendeley API (live)",
+      "status": "PASS",
+      "expected": "c765678a26c2d024e8300b8f5b4a67cb2e2bde6e24213f202914557d000ce37d",
+      "actual": "c765678a26c2d024e8300b8f5b4a67cb2e2bde6e24213f202914557d000ce37d",
+      "method": "public-api/datasets/27x8mjm8k4/files"
+    },
+    {
+      "category": "row counts",
+      "check": "bronze.sales_raw rows = source sales rows",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "delta-rs row count"
+    },
+    {
+      "category": "row counts",
+      "check": "silver.sales_line rows = source sales rows",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "delta-rs row count"
+    },
+    {
+      "category": "row counts",
+      "check": "gold.fact_sales_line rows = source sales rows",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "delta-rs row count"
+    },
+    {
+      "category": "row counts",
+      "check": "bronze.inventory_raw rows = source inventory rows",
+      "status": "PASS",
+      "expected": "284755",
+      "actual": "284755",
+      "method": "delta-rs row count"
+    },
+    {
+      "category": "row counts",
+      "check": "silver.inventory_state rows = source inventory rows",
+      "status": "PASS",
+      "expected": "284755",
+      "actual": "284755",
+      "method": "delta-rs row count"
+    },
+    {
+      "category": "row counts",
+      "check": "gold.fact_inventory_daily rows = sum of interval days to data end",
+      "status": "PASS",
+      "expected": "9366984",
+      "actual": "9366984",
+      "method": "interval lengths summed with datetime arithmetic"
+    },
+    {
+      "category": "schema",
+      "check": "bronze.sales_raw columns map 1:1, in order, to the source header",
+      "status": "PASS",
+      "expected": "['transaction_date', 'sales_type', 'is_return', 'return_reason', 'supplier', 'product_no', 'product_description', 'product_division', 'product_category', 'product_subcategory', 'product_segment', 'store', 'sales_channel', 'qty_sold', 'sales_amount', 'cogs', 'number_of_transactions']",
+      "actual": "['transaction_date', 'sales_type', 'is_return', 'return_reason', 'supplier', 'product_no', 'product_description', 'product_division', 'product_category', 'product_subcategory', 'product_segment', 'store', 'sales_channel', 'qty_sold', 'sales_amount', 'cogs', 'number_of_transactions']",
+      "method": "normalised header + the single documented contract rename"
+    },
+    {
+      "category": "schema",
+      "check": "silver.sales_line typed columns",
+      "status": "PASS",
+      "expected": "{'transaction_date': 'date32[day]', 'qty_sold': 'int32', 'sales_amount': 'decimal128(14, 4)', 'is_return': 'bool'}",
+      "actual": "{'transaction_date': 'date32[day]', 'qty_sold': 'int32', 'sales_amount': 'decimal128(14, 4)', 'is_return': 'bool'}",
+      "method": "Arrow schema of the Delta table"
+    },
+    {
+      "category": "duplicates",
+      "check": "source exact duplicates (sales, inventory)",
+      "status": "PASS",
+      "expected": "(0, 0)",
+      "actual": "(0, 0)",
+      "method": "set of row tuples"
+    },
+    {
+      "category": "duplicates",
+      "check": "silver.sales_line business-key duplicates",
+      "status": "PASS",
+      "expected": "0",
+      "actual": "0",
+      "method": "pandas duplicated on the business key"
+    },
+    {
+      "category": "duplicates",
+      "check": "silver.inventory_state business-key duplicates",
+      "status": "PASS",
+      "expected": "0",
+      "actual": "0",
+      "method": "pandas duplicated on the business key"
+    },
+    {
+      "category": "nulls",
+      "check": "silver return_reason NULLs = empty source values",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "empty-string count in raw text"
+    },
+    {
+      "category": "nulls",
+      "check": "silver open intervals (valid_to NULL) = 9999-12-31 sentinels",
+      "status": "PASS",
+      "expected": "22701",
+      "actual": "22701",
+      "method": "sentinel count in raw text"
+    },
+    {
+      "category": "lineage",
+      "check": "every silver sales row traces to a distinct source row",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "(batch_id, source_row_number) pairs"
+    },
+    {
+      "category": "aggregates",
+      "check": "net sales (gold fact)",
+      "status": "PASS",
+      "expected": "10482110.25",
+      "actual": "10482110.25",
+      "method": "Decimal sum of raw Sales Amount"
+    },
+    {
+      "category": "aggregates",
+      "check": "net COGS (gold fact)",
+      "status": "PASS",
+      "expected": "5847751.10",
+      "actual": "5847751.10",
+      "method": "Decimal sum"
+    },
+    {
+      "category": "aggregates",
+      "check": "gross / return / net units (gold fact)",
+      "status": "PASS",
+      "expected": "(124542, 7547, 116995)",
+      "actual": "(124542, 7547, 116995)",
+      "method": "integer sums by Is Return"
+    },
+    {
+      "category": "aggregates",
+      "check": "monthly net sales, all months (gold fact)",
+      "status": "PASS",
+      "expected": "{'2025-06': Decimal('706683.44'), '2025-07': Decimal('855571.55'), '2025-08': Decimal('1535117.21'), '2025-09': Decimal('860457.23'), '2025-10': Decimal('821266.08'), '2025-11': Decimal('871946.34'), '2025-12': Decimal('1785534.95'), '2026-01': Decimal('565272.83'), '2026-02': Decimal('1038967.86'),",
+      "actual": "{'2025-06': Decimal('706683.44'), '2025-07': Decimal('855571.55'), '2025-08': Decimal('1535117.21'), '2025-09': Decimal('860457.23'), '2025-10': Decimal('821266.08'), '2025-11': Decimal('871946.34'), '2025-12': Decimal('1785534.95'), '2026-01': Decimal('565272.83'), '2026-02': Decimal('1038967.86'),",
+      "method": "Decimal sums by calendar month"
+    },
+    {
+      "category": "aggregates",
+      "check": "store x division x week gross units, every cell (gold weekly mart)",
+      "status": "PASS",
+      "expected": "4737",
+      "actual": "4737",
+      "method": "dictionary aggregation of raw lines by Monday-start week"
+    },
+    {
+      "category": "aggregates",
+      "check": "weekly mart has no non-zero cells missing from or extra to the source",
+      "status": "PASS",
+      "expected": "4737",
+      "actual": "4737",
+      "method": "key sets compared"
+    },
+    {
+      "category": "joins",
+      "check": "same-day interval matches (profiling) = bisect lookup",
+      "status": "PASS",
+      "expected": "92591",
+      "actual": "92591",
+      "method": "bisect over sorted intervals vs pandas merge_asof"
+    },
+    {
+      "category": "joins",
+      "check": "same-or-previous-day matches (profiling) = bisect lookup",
+      "status": "PASS",
+      "expected": "120752",
+      "actual": "120752",
+      "method": "bisect over sorted intervals vs pandas merge_asof"
+    },
+    {
+      "category": "joins",
+      "check": "fact -> dim_product join keeps grain and matches natural key",
+      "status": "PASS",
+      "expected": "(125751, 0)",
+      "actual": "(125751, 0)",
+      "method": "pandas merge"
+    },
+    {
+      "category": "idempotency",
+      "check": "bronze/silver row counts identical across all recorded pipeline runs",
+      "status": "PASS",
+      "expected": "7",
+      "actual": "7",
+      "method": "ops.table_versions history (one row per table per run)"
+    },
+    {
+      "category": "idempotency",
+      "check": "at least two completed lakehouse runs recorded",
+      "status": "PASS",
+      "expected": "True",
+      "actual": "True",
+      "method": "ops.pipeline_runs"
+    },
+    {
+      "category": "forecast",
+      "check": "no backtest model trained on targets after its origin",
+      "status": "PASS",
+      "expected": "0",
+      "actual": "0",
+      "method": "train_max_target_week <= origin_week for every forecast"
+    },
+    {
+      "category": "forecast",
+      "check": "target week = origin + 7 x horizon",
+      "status": "PASS",
+      "expected": "37120",
+      "actual": "37120",
+      "method": "date arithmetic"
+    },
+    {
+      "category": "forecast",
+      "check": "backtest actuals = raw weekly gross units",
+      "status": "PASS",
+      "expected": "37120",
+      "actual": "37120",
+      "method": "dictionary aggregation of raw lines"
+    },
+    {
+      "category": "forecast",
+      "check": "sampled lag and rolling features = raw weekly history up to the origin (no future data)",
+      "status": "PASS",
+      "expected": "400",
+      "actual": "400",
+      "method": "recomputed from raw weekly sums for 400 random rows"
+    },
+    {
+      "category": "forecast",
+      "check": "reported WAPE = sum|error| / sum(actual) recomputed from backtest rows",
+      "status": "PASS",
+      "expected": "True",
+      "actual": "True",
+      "method": "independent groupby over forecast_backtest"
+    },
+    {
+      "category": "dashboard",
+      "check": "Net sales KPI",
+      "status": "PASS",
+      "expected": "10482110.25",
+      "actual": "10482110.25",
+      "method": "raw Decimal sum"
+    },
+    {
+      "category": "dashboard",
+      "check": "Gross units KPI",
+      "status": "PASS",
+      "expected": "124542",
+      "actual": "124542",
+      "method": "raw integer sum"
+    },
+    {
+      "category": "dashboard",
+      "check": "Return rate KPI",
+      "status": "PASS",
+      "expected": "0.0605980312",
+      "actual": "0.0605980312",
+      "method": "return units / gross units"
+    },
+    {
+      "category": "dashboard",
+      "check": "Gross margin KPI",
+      "status": "PASS",
+      "expected": "0.4421208172",
+      "actual": "0.4421208172",
+      "method": "(sales - COGS) / sales"
+    },
+    {
+      "category": "dashboard",
+      "check": "Available units at data end",
+      "status": "PASS",
+      "expected": "37576",
+      "actual": "37576",
+      "method": "bisect lookup of the state covering the data end date, clipped at 0"
+    },
+    {
+      "category": "dashboard",
+      "check": "Out-of-stock store-SKUs with demand in the last 4 weeks",
+      "status": "PASS",
+      "expected": "3191",
+      "actual": "3191",
+      "method": "state at data end <= 0 and raw units in last 28 days > 0"
+    },
+    {
+      "category": "dashboard",
+      "check": "Negative book-stock store-SKUs",
+      "status": "PASS",
+      "expected": "321",
+      "actual": "321",
+      "method": "state at data end < 0"
+    },
+    {
+      "category": "dashboard",
+      "check": "Top-5 store ranking",
+      "status": "PASS",
+      "expected": "['STR-1006', 'STR-1229', 'STR-1080', 'STR-1194', 'STR-1010']",
+      "actual": "['STR-1006', 'STR-1229', 'STR-1080', 'STR-1194', 'STR-1010']",
+      "method": "sorted raw Decimal sums by store"
+    },
+    {
+      "category": "dashboard",
+      "check": "Division filter: Junior Apparel gross units",
+      "status": "PASS",
+      "expected": "18979",
+      "actual": "18979",
+      "method": "raw sum restricted to the division"
+    },
+    {
+      "category": "postgres",
+      "check": "sales_line rows",
+      "status": "PASS",
+      "expected": "125751",
+      "actual": "125751",
+      "method": "count(*)"
+    },
+    {
+      "category": "postgres",
+      "check": "inventory_state rows",
+      "status": "PASS",
+      "expected": "284755",
+      "actual": "284755",
+      "method": "count(*)"
+    },
+    {
+      "category": "postgres",
+      "check": "net sales",
+      "status": "PASS",
+      "expected": "10482110.25",
+      "actual": "10482110.25",
+      "method": "sum()"
+    },
+    {
+      "category": "postgres",
+      "check": "products / stores",
+      "status": "PASS",
+      "expected": "(2326, 40)",
+      "actual": "(2326, 40)",
+      "method": "count(*)"
+    },
+    {
+      "category": "postgres",
+      "check": "orphan foreign keys (sales->product, sales->store, inventory->product, product->segment)",
+      "status": "PASS",
+      "expected": "(0, 0, 0, 0)",
+      "actual": "(0, 0, 0, 0)",
+      "method": "LEFT JOIN ... IS NULL"
+    },
+    {
+      "category": "postgres",
+      "check": "overlapping inventory intervals",
+      "status": "PASS",
+      "expected": "0",
+      "actual": "0",
+      "method": "self-join on daterange &&"
+    },
+    {
+      "category": "postgres",
+      "check": "sales_line business-key duplicates",
+      "status": "PASS",
+      "expected": "0",
+      "actual": "0",
+      "method": "count - count(DISTINCT key)"
+    },
+    {
+      "category": "postgres",
+      "check": "SQL weekly aggregation (3NF joins) = raw weekly units",
+      "status": "PASS",
+      "expected": "4737",
+      "actual": "4737",
+      "method": "GROUP BY over the normalized hierarchy"
+    },
+    {
+      "category": "security",
+      "check": "no secret or state files tracked in git",
+      "status": "PASS",
+      "expected": "[]",
+      "actual": "[]",
+      "method": "git ls-files"
+    },
+    {
+      "category": "security",
+      "check": "no credential patterns in tracked files",
+      "status": "PASS",
+      "expected": "[]",
+      "actual": "[]",
+      "method": "regex scan (AWS, GitHub, GCP keys)"
+    },
+    {
+      "category": "security",
+      "check": "raw source data not committed (retrieved from Mendeley instead)",
+      "status": "PASS",
+      "expected": "[]",
+      "actual": "[]",
+      "method": "git ls-files"
+    },
+    {
+      "category": "security",
+      "check": "compose passes the database password only as a secret file",
+      "status": "PASS",
+      "expected": "True",
+      "actual": "True",
+      "method": "parsed docker-compose.yml"
+    }
+  ]
+}
