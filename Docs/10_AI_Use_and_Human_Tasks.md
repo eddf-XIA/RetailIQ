@@ -33,6 +33,6 @@ trailer from before that preference was set; rewriting them requires a force-pus
 | --- | --- |
 | Pipeline works on the full dataset | clean-environment run and rerun logs; `Docs/08_Validation_and_Testing.md` |
 | Numbers are correct | 40/40 reconciliation, 58/58 independent verification |
-| Code quality | ruff lint, 34 pytest tests, 3 Terraform tests, CI on GitHub-hosted runners |
+| Code quality | ruff lint, 37 pytest tests, 3 Terraform tests, CI on GitHub-hosted runners |
 | Containers work | GitHub Actions end-to-end workflow (Docker build, full pipeline twice, verification, dashboard smoke test) |
 | Cloud deployment | static validation only (fmt, validate, TFLint, plan tests with mocked providers, ShellCheck, dry run) |

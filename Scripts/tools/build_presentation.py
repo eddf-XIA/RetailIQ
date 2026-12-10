@@ -137,7 +137,7 @@ class Deck:
         return s
 
 
-def style_chart(chart, legend: bool = False, size: int = 14) -> None:
+def style_chart(chart, legend: bool = False, size: int = 16) -> None:
     chart.has_title = False
     chart.font.name = FONT
     chart.font.size = Pt(size)
@@ -156,7 +156,7 @@ def axis_style(axis, fmt: str | None = None, gridlines: bool = False) -> None:
         axis.major_gridlines.format.line.color.rgb = CONTEXT
     axis.format.line.color.rgb = CONTEXT
     axis.tick_labels.font.color.rgb = MUTED
-    axis.tick_labels.font.size = Pt(13)
+    axis.tick_labels.font.size = Pt(15)
     if fmt:
         axis.tick_labels.number_format = fmt
         axis.tick_labels.number_format_is_linked = False
@@ -186,13 +186,29 @@ def entity(slide, x, y, name, fact=False, w=None):
         y,
         w,
         Inches(0.5),
-        name,
-        size=11,
-        bold=True,
+        name.lower(),
+        size=14,
+        bold=fact,
         color=WHITE if fact else INK,
         align=PP_ALIGN.CENTER,
         anchor=MSO_ANCHOR.MIDDLE,
     )
+
+
+def skip_category_labels(chart, every: int) -> None:
+    """Label every n-th category (c:tickLblSkip) so dense date axes stay legible without rotation."""
+    cat_ax = chart.category_axis._element
+    ns = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+    for tag in ("tickLblSkip", "tickMarkSkip"):
+        el = cat_ax.find(ns + tag)
+        if el is None:
+            el = cat_ax.makeelement(ns + tag, {})
+            anchor = cat_ax.find(ns + "noMultiLvlLbl")
+            if anchor is not None:
+                anchor.addprevious(el)
+            else:
+                cat_ax.append(el)
+        el.set("val", str(every))
 
 
 def big_number(slide, x, y, w, value, label, color=INK, size=48):
@@ -243,6 +259,11 @@ def load() -> dict:
 def build(out: Path) -> Path:
     d = load()
     inv, cover, t = d["inv"], d["cover"], d["transfer"]
+    actions = d["repl"]["planning_action"].value_counts()
+    n_hold, n_markdown = (
+        int(actions.get("Hold or reduce inbound", 0)),
+        int(actions.get("Markdown or transfer review", 0)),
+    )
     prof, eda = d["prof"], d["eda"]
     sm, lk, sf = prof["summary"], prof["linkage"], prof["stock_flow"]
     idle_share = inv["no_sale_8w_units"] / inv["available_units"]
@@ -301,7 +322,9 @@ def build(out: Path) -> Path:
     s = deck.slide(
         "The chain is overstocked and out of stock at the same time",
         "Speaker: Alex Mao (about 60 s). All four numbers come from the Gold Delta tables as of the data end "
-        "date (2026-04-24). Weeks of cover = available units / mean weekly forecast for the next 4 weeks. "
+        "date (2026-04-24). Weeks of cover = available units / mean weekly forecast for the 3 full weeks after that "
+        "date (horizons 2-4; the week of 2026-04-20 is excluded because 5 of its 7 days precede the stock snapshot). "
+        "Dollar values are retail value at the current selling price, not cost. "
         "Idle = store-SKU with stock on hand and no sale in 8 weeks. Out of stock = nothing on hand but sold "
         "in the last 4 weeks. These are planning indicators; lost sales are not measured.",
     )
@@ -309,7 +332,7 @@ def build(out: Path) -> Path:
         (f"{cover['weeks_of_cover']:.1f}", "weeks of forecast cover across the chain", FOCAL),
         (
             f"{idle_share:.0%}",
-            f"of available units sit in store-SKUs with no sale in 8 weeks (${inv['no_sale_8w_value'] / 1e6:.1f}M at retail)",
+            f"of available units sit in store-SKUs with no sale in 8 weeks (${inv['no_sale_8w_value'] / 1e6:.1f}M retail value)",
             EXCEPTION,
         ),
         (
@@ -319,7 +342,7 @@ def build(out: Path) -> Path:
         ),
         (
             f"{t['with_idle_elsewhere'] / t['oos_store_skus']:.0%}",
-            "of those have the same SKU idle at another store",
+            "of those have the same SKU idle at another store: a potential transfer source",
             FOCAL,
         ),
     ]
@@ -333,8 +356,8 @@ def build(out: Path) -> Path:
         Inches(5.1),
         Inches(12),
         Inches(1.2),
-        "Recommendation: rebalance stock between stores before buying more, and plan weekly allocation from "
-        "store x division forecasts.",
+        "Recommendation: review transfers from stores holding idle stock before buying more, and plan weekly "
+        "allocation from store x division forecasts.",
         size=22,
         bold=True,
     )
@@ -355,7 +378,8 @@ def build(out: Path) -> Path:
         ),
         (
             "Excess stock",
-            "Idle units tie up capital and end in markdowns: a quarter of units already sell below full price.",
+            "Idle units carry inventory cost on the books and risk markdowns: a quarter of units already sell below "
+            "full price.",
             EXCEPTION,
         ),
         (
@@ -721,10 +745,11 @@ def build(out: Path) -> Path:
         ser.smooth = False
     axis_style(ch.value_axis, "#,##0", gridlines=True)
     axis_style(ch.category_axis)
-    ch.category_axis.tick_labels.font.size = Pt(11)
+    ch.category_axis.tick_labels.font.size = Pt(14)
+    skip_category_labels(ch, 4)
     ch.value_axis.has_title = True
     ch.value_axis.axis_title.text_frame.text = "Gross units per week"
-    ch.value_axis.axis_title.text_frame.paragraphs[0].runs[0].font.size = Pt(13)
+    ch.value_axis.axis_title.text_frame.paragraphs[0].runs[0].font.size = Pt(15)
 
     # 11 Forecast accuracy
     s = deck.slide(
@@ -732,8 +757,11 @@ def build(out: Path) -> Path:
         "Speaker: Guozheng Wang (about 50 s). Grain: store x division x week (86% non-zero weeks; store x SKU "
         "is 4.7%). Rolling origin: models are refit at every origin on data available then. The champion was "
         "selected on the validation window (post-holiday drop) and reported on the test window (stable spring). "
-        "In the test window the 8-week average is as accurate (39.6% vs 41.6%); across both windows the "
-        "champion has the lowest error and near-zero bias. Target = observed sales, not unconstrained demand.",
+        "In the test window alone the 8-week average is slightly more accurate than the champion (WAPE "
+        f"{m.loc[('test', 'moving_avg_8w'), 'wape']:.1%} vs {m.loc[('test', champ), 'wape']:.1%}). Over validation "
+        "and test combined the champion has the lowest error and near-zero bias; the combined figure includes the "
+        "window used for model selection, so the test-only figure is the out-of-sample estimate. Target = observed "
+        "sales, not unconstrained demand.",
         source="WAPE = sum|forecast - actual| / sum(actual); 116 store-division series, horizons 1-4 weeks",
     )
     models = ["naive_last_week", "moving_avg_4w", "moving_avg_8w", "hgb_demand_calendar_inventory", champ]
@@ -758,13 +786,13 @@ def build(out: Path) -> Path:
     ch.plots[0].has_data_labels = True
     ch.plots[0].data_labels.number_format = "0%"
     ch.plots[0].data_labels.number_format_is_linked = False
-    ch.plots[0].data_labels.font.size = Pt(13)
+    ch.plots[0].data_labels.font.size = Pt(15)
     ch.plots[0].data_labels.position = XL_LABEL_POSITION.OUTSIDE_END
     ch.plots[0].gap_width = 70
     axis_style(ch.value_axis, "0%")
     ch.value_axis.visible = False
     axis_style(ch.category_axis)
-    ch.category_axis.tick_labels.font.size = Pt(12)
+    ch.category_axis.tick_labels.font.size = Pt(15)
     from retailiq.forecasting import models as FM  # local import keeps the deck builder light
 
     btall = DeltaTable(str(LAKE / "gold" / "forecast_backtest")).to_pyarrow_dataset().to_table().to_pandas()
@@ -777,10 +805,16 @@ def build(out: Path) -> Path:
         Inches(4.4),
         [
             [(f"{comb.loc[champ, 'wape']:.1%}", {"size": 44, "bold": True, "color": FOCAL})],
-            [("champion error across both windows", {"size": 18, "color": MUTED})],
+            [("champion WAPE, validation + test combined", {"size": 18, "color": MUTED})],
             [(f"{comb.loc['moving_avg_8w', 'wape']:.1%}", {"size": 32, "bold": True, "color": INK})],
-            [("best simple baseline", {"size": 18, "color": MUTED})],
-            [(f"bias {comb.loc[champ, 'bias']:+.1%} vs {comb.loc['moving_avg_8w', 'bias']:+.1%}", {"size": 18})],
+            [("8-week average, combined", {"size": 18, "color": MUTED})],
+            [
+                (
+                    f"Test window only: {m.loc[('test', champ), 'wape']:.1%} vs "
+                    f"{m.loc[('test', 'moving_avg_8w'), 'wape']:.1%}; the average is slightly better",
+                    {"size": 18},
+                )
+            ],
         ],
     )
 
@@ -848,7 +882,12 @@ def build(out: Path) -> Path:
         Inches(4.4),
         [
             [(f"${inv['no_sale_8w_value'] / 1e6:.2f}M", {"size": 40, "bold": True, "color": EXCEPTION})],
-            [("retail value in store-SKUs with no sale in 8 weeks", {"size": 18, "color": MUTED})],
+            [
+                (
+                    "retail value (current selling price, not cost) in store-SKUs with no sale in 8 weeks",
+                    {"size": 18, "color": MUTED},
+                )
+            ],
             [(f"{int(inv['available_units']):,} units", {"size": 28, "bold": True})],
             [
                 (
@@ -861,16 +900,17 @@ def build(out: Path) -> Path:
 
     # 14 Rebalancing
     s = deck.slide(
-        "Most stockouts can be covered by stock already in the chain",
-        "Speaker: Alex Mao (about 35 s). Of the store-SKUs that sold in the last 4 weeks but have nothing on "
-        "hand, 90.7% have the same SKU idle (no sale in 8 weeks) or in excess at another store. Those "
-        "store-SKUs sold 3,605 units in 4 weeks. Transfer costs, size runs and store clusters are not in the "
-        "data, so the dashboard lists candidates for review rather than automatic orders. Verified "
-        "independently from the raw files.",
+        "Most stockouts have the same SKU idle at another store",
+        f"Speaker: Alex Mao (about 35 s). Of the store-SKUs that sold in the last 4 weeks but have nothing on "
+        f"hand, {t['with_idle_elsewhere'] / t['oos_store_skus']:.1%} have the same SKU idle (no sale in 8 weeks) or "
+        "in excess at another store, so a potential transfer source exists. This is a screen, not a feasible "
+        "allocation plan: one source store can match several shortages, idle units are not netted against all "
+        "requests, and transfer costs, distances, size runs and store clusters are not in the data. The count is "
+        "verified independently from the raw files.",
     )
     cd = CategoryChartData()
     cd.categories = ["Out-of-stock store-SKUs"]
-    cd.add_series("Same SKU idle or in excess at another store", (int(t["with_idle_elsewhere"]),))
+    cd.add_series("Potential transfer source: same SKU idle or in excess elsewhere", (int(t["with_idle_elsewhere"]),))
     cd.add_series("No idle stock elsewhere", (int(t["oos_store_skus"] - t["with_idle_elsewhere"]),))
     gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_STACKED_100, M, Inches(2.1), W - 2 * M, Inches(2.0), cd)
     ch = gf.chart
@@ -896,14 +936,15 @@ def build(out: Path) -> Path:
             [
                 (f"{int(t['with_idle_elsewhere']):,}", {"bold": True, "color": FOCAL, "size": 28}),
                 (
-                    f" of {int(t['oos_store_skus']):,} out-of-stock store-SKUs could be refilled by transfer",
+                    f" of {int(t['oos_store_skus']):,} out-of-stock store-SKUs have a potential transfer source",
                     {"size": 22},
                 ),
             ],
             [
                 (
-                    f"They sold {int(t['coverable_units']):,} units in the last 4 weeks. Largest gaps: Trailblazer and Court "
-                    "Casual footwear.",
+                    f"They sold {int(t['units_with_potential_source']):,} units in the last 4 weeks. A screen for review, "
+                    "not an allocation plan: one source can match several shortages, and transfer costs and size runs "
+                    "are not in the data.",
                     {"size": 20, "color": MUTED},
                 )
             ],
@@ -943,23 +984,25 @@ def build(out: Path) -> Path:
     recs = [
         (
             "Weekly allocation",
-            "Rebalance first: review the 2,893 transfer candidates, starting with Trailblazer "
+            f"Review potential transfers first: {int(t['with_idle_elsewhere']):,} shortages have a possible "
+            "source store, starting with Trailblazer "
             "and Court Casual footwear.",
             "in-stock rate of selling SKUs",
         ),
         (
             "Weekly allocation",
-            "Hold or reduce inbound for 66 store-division series with 12-26 weeks of cover.",
+            f"Hold or reduce inbound for {n_hold} store-division series with 12-26 weeks of cover.",
             "weeks of cover",
         ),
         (
             "Monthly markdown review",
-            "Mark down or move idle stock in the 27 series above 26 weeks of cover.",
+            f"Mark down or move idle stock in the {n_markdown} series above 26 weeks of cover.",
             "share sold below full price",
         ),
         (
             "Data owners",
-            "Capture return reasons, snapshot stock daily, reconcile 321 negative book-stock SKUs.",
+            f"Capture return reasons, snapshot stock daily, reconcile {int(inv['negative_book_stock'])} negative "
+            "book-stock SKUs.",
             "DQ warnings closed",
         ),
     ]

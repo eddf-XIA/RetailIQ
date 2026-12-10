@@ -20,7 +20,7 @@ The specification's two weightings differ: the section 7 checklist uses 10/25/25
 | A5 | DevOps: Docker + GitHub Actions CI/CD | `Docker/*.Dockerfile`, `docker-compose.yml`, `.github/workflows/{ci,e2e}.yml` | workflow runs on GitHub-hosted runners | see Doc 08 | Met |
 | A6 | Data acquisition with Python/pandas (6B-A) | pandas profiling + contracts; PySpark DataFrames for the Lakehouse | as A1 | | Met |
 | A7 | Packaging with Linux shell + Docker; gcloud (6B-D) | `Docker/up.sh`, `Scripts/infra/gcp/deploy.sh` (gcloud, dry run by default) | ShellCheck; dry run; compose config validation | clean | Met |
-| A8 | Testing: GitHub Actions + automated data tests (6B-E) | pytest (34), pandera contracts, `terraform test`, verification suite | CI | | Met |
+| A8 | Testing: GitHub Actions + automated data tests (6B-E) | pytest (37), pandera contracts, `terraform test`, verification suite | CI | | Met |
 
 ## B. Data source and governance (section 5)
 
@@ -59,7 +59,7 @@ The specification's two weightings differ: the section 7 checklist uses 10/25/25
 
 | ID | Exemplary criterion | Evidence | Status |
 | --- | --- | --- | --- |
-| D1 | Executive framing tied to outcomes, ROI and decision gates | Doc 00 (decision gates, capital at stake $2.58M retail idle, success metrics, no fabricated savings) | Met |
+| D1 | Executive framing tied to outcomes, ROI and decision gates | Doc 00 (decision gates, $2.58M retail value of idle stock, success metrics, no fabricated savings or cost figures) | Met |
 | D2 | Robust automated ingestion, comprehensive profiling, explicit cleansing, validation, missingness audits, schema anomaly handling | A1, C2.x; 36-check catalog; anomaly table (Doc 03 section 4); quarantine | Met |
 | D3 | Flawless ERD, rigorous Medallion/dimensional design, clear OLTP vs OLAP justification | C3.x; ERD from the live catalog; ADR-02/03; reconciliation 40/40 | Met |
 | D4 | Clean modular codebase, Docker, passing GitHub Actions, README with one-click reproduction | package layout; ruff clean; `bash Docker/up.sh`; CI green (Doc 08) | Met |

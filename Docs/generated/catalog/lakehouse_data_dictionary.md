@@ -703,7 +703,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_backtest
 
 - Grain: One row per window x origin x target week x horizon x series x model
-- Rows: **37,120** · Delta version 2 · partitioned by none
+- Rows: **37,120** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -733,7 +733,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_metrics
 
 - Grain: One row per window x model x breakdown level x segment
-- Rows: **510** · Delta version 2 · partitioned by none
+- Rows: **510** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -765,7 +765,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_future
 
 - Grain: One row per series x forward target week (champion model)
-- Rows: **464** · Delta version 2 · partitioned by none
+- Rows: **464** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -795,7 +795,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.forecast_model_registry
 
 - Grain: One row per evaluated model
-- Rows: **5** · Delta version 2 · partitioned by none
+- Rows: **5** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -825,7 +825,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## gold.mart_replenishment_store_division
 
 - Grain: One row per store x division as of the data end date
-- Rows: **116** · Delta version 2 · partitioned by none
+- Rows: **116** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -839,19 +839,19 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
  | True |
 | `eow_skus_in_stock` | arro3.core.DataType<Int64>
  | True |
-| `forecast_units_next_4w` | arro3.core.DataType<Float64>
+| `forecast_units_next_3w` | arro3.core.DataType<Float64>
  | True |
 | `forecast_weekly_units` | arro3.core.DataType<Float64>
  | True |
-| `forecast_lo80_next_4w` | arro3.core.DataType<Float64>
+| `forecast_weeks_used` | arro3.core.DataType<Int64>
  | True |
-| `forecast_hi80_next_4w` | arro3.core.DataType<Float64>
+| `demand_window_start` | arro3.core.DataType<Date32>
  | True |
 | `actual_weekly_units_8w` | arro3.core.DataType<Float64>
  | True |
 | `weeks_of_cover_forecast` | arro3.core.DataType<Float64>
  | True |
-| `units_short_vs_4w_forecast` | arro3.core.DataType<Float64>
+| `units_short_vs_3w_forecast` | arro3.core.DataType<Float64>
  | True |
 | `planning_action` | arro3.core.DataType<Utf8>
  | True |
@@ -891,7 +891,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## ops.pipeline_runs
 
 - Grain: One row per pipeline run
-- Rows: **3** · Delta version 2 · partitioned by none
+- Rows: **6** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |
@@ -907,7 +907,7 @@ Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2
 ## ops.table_versions
 
 - Grain: One row per Delta table per pipeline run
-- Rows: **63** · Delta version 2 · partitioned by none
+- Rows: **126** · Delta version 5 · partitioned by none
 
 | Column | Type | Nullable |
 | --- | --- | --- |

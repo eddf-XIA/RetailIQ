@@ -30,10 +30,10 @@ forecast 27.3 s, reconcile 17.8 s, EDA 5.0 s.
 | Suite | Command | Local result | GitHub Actions |
 | --- | --- | --- | --- |
 | Lint | `ruff check .` and `ruff format --check .` | clean | pass |
-| Unit (23) | `pytest Scripts/tests/unit` | 23 passed | pass |
+| Unit (26) | `pytest Scripts/tests/unit` | 26 passed (incl. 3 dashboard-freshness tests) | pass |
 | Spark + Delta integration (7) | `pytest Scripts/tests` (with Java 21 + Delta jars) | 7 passed | pass |
 | PostgreSQL integration (4) | `RETAILIQ_TEST_PG_DATABASE=retailiq_test pytest Scripts/tests` | 4 passed | pass (service container) |
-| **All pytest** | `pytest Scripts/tests -q -rA` | **34 passed in 5 min 44 s** | **34 passed** |
+| **All pytest** | `pytest Scripts/tests -q -rA` | **37 passed in 6 min 6 s** | **37 passed** (release run, section 4) |
 | Terraform | `terraform fmt -check`, `init -backend=false`, `validate`, `terraform test` | clean; **3/3 plan tests pass** | pass |
 | TFLint (google ruleset 0.41.0) | `tflint --init && tflint` | clean | pass |
 | ShellCheck 0.12.0 | `shellcheck -x Docker/up.sh Scripts/infra/gcp/deploy.sh Scripts/tools/winfs/build.sh` | clean | pass |
@@ -105,3 +105,23 @@ do not apply in an image without a checkout. Both pass locally.
 - The pipeline image is large (Spark + JRE), which is acceptable for batch jobs.
 - Forecast accuracy is limited by about 46 weeks of history and low per-series volume. Sales are availability-censored.
 - Inventory history is left-censored before about January 2026.
+
+## 8. Final quality revision (2026-12-10)
+
+| Area | Change | Verification |
+| --- | --- | --- |
+| Dashboard freshness | Connection and query caches are keyed on a Delta-version fingerprint of all served tables (`data.lakehouse_fingerprint`), re-read every 30 s (`RETAILIQ_DASHBOARD_FRESHNESS_SECONDS`) or on the new sidebar "Refresh data" button; superseded in-memory copies are evicted (`max_entries=2`); the sidebar shows the current Lakehouse version | 3 new unit tests (fingerprint changes only on writes; a materialized connection is a snapshot; the cached query path serves new data after a rerun). Live check on the running app: the displayed version changed from `882f1b9178022826` to `12a5505c648f59b3` after `--steps forecast`, without a restart |
+| Forecast horizon alignment | Weeks of cover and forward demand now use only target weeks starting after the stock date (2026-04-27 to 2026-05-17, horizons 2-4); the week of 2026-04-20 (5 of 7 days before the snapshot) is excluded | mart columns `forecast_units_next_3w`, `forecast_weeks_used`, `demand_window_start`; all series use 3 weeks starting 2026-04-27 |
+| Interval aggregation | Removed summed weekly bounds (`forecast_lo80/hi80_next_4w`) from the replenishment mart and dashboard; documentation states that marginal weekly bounds are not aggregate intervals and that the chain interval (16 chain-weeks per horizon) is indicative only | reports and dashboard regenerated |
+| Forecast terminology | Test-only WAPE (out-of-sample) separated from validation + test combined WAPE; stated that the 8-week moving average is slightly better in the test window (39.6% vs 41.6%); coverage (82.7% of 3,712 test cells) described with its sample, dependence and marginal-coverage limitations | text review of README, Docs 00/06/09, forecast report, deck slide 11 |
+| Transfer claims | "Rebalancing" and "could be refilled" changed to potential transfer sources (a screen, not a feasible allocation plan) on the dashboard, slide 14 and in the docs | verification check of the 2,893 count still passes |
+| Financial terms | Dollar figures labeled as retail value at the current selling price, not cost; "capital at stake" wording removed. A one-off check confirms the recorded book cost of idle stock is lower than its retail value | text review |
+| Presentation readability | Chart axes 15 pt, legends 16 pt, slide 10 date labels every 4th week at 14 pt, entity map labels 14 pt; figures on slides 2, 11, 13, 14 and 16 computed from data | rendered with PowerPoint and inspected |
+
+Changed business figures (old -> new): weeks of cover 19.1 -> **19.0**; forward demand 7,873 units over 4 weeks ->
+**5,924 units over the 3 full weeks after 2026-04-24**; hold/reduce inbound 66 -> **67** series; markdown/transfer
+review 27 -> **26**. Unchanged: forecast accuracy, 93 series above 12 weeks of cover, idle stock (69.1%, $2.58M
+retail value), 3,191 out-of-stock store-SKUs, 2,893 with a potential transfer source.
+
+Results after the revision: ruff clean; **37/37 pytest** (26 unit, 7 Spark/Delta, 4 PostgreSQL) in 6 min 6 s;
+independent verification **58/58**; GitHub Actions runs listed in `ci_runs.json` and section 4.

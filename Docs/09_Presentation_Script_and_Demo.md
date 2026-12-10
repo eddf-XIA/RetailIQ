@@ -18,8 +18,9 @@ to match each member's actual contribution.
 stock go next week? We built a data platform that answers it for a 40-store apparel and footwear chain."
 
 **2. The chain is overstocked and out of stock at the same time (Alex, 1:00).** Walk the four numbers left to right:
-19.1 weeks of cover, 69% of units idle for 8 weeks, 3,191 selling store-SKUs with no stock, and 91% of those
-available elsewhere in the chain. Close with the recommendation: rebalance before buying.
+19.0 weeks of cover, 69% of units idle for 8 weeks, 3,191 selling store-SKUs with no stock, and 91% of those with
+the same SKU idle at another store, a potential transfer source. Close with the recommendation: review transfers
+before buying.
 
 **3. Business use case (Alex, 0:45).** Stockouts, excess stock and the planner's decision. Name the stakeholders
 (the planning lead owns the decision; allocation, markdown and finance consume it) and the two decision gates: the
@@ -52,17 +53,18 @@ layers.
 Thanksgiving and Christmas are the only closed days, so we use a US holiday calendar as features.
 
 **11. Forecast accuracy (Guozheng, 0:50).** Forecast at store x division x week, because SKU-level weeks are 95%
-zeros. Models are re-trained at every forecast origin on past data only. Be candid: in the calm spring window an
-8-week average is as good, but across the holiday drop the model is far less biased, so overall error is 44.7% vs
-53.8%.
+zeros. Models are re-trained at every forecast origin on past data only. Be candid: in the calm spring test window the
+8-week average is slightly better (39.6% vs 41.6%). Across the holiday drop the model is far less biased, so over
+validation and test combined the error is 44.7% vs 53.8%. The test window is the out-of-sample figure.
 
 **12. Dashboard (Guozheng, 0:20), then live demo (1:50, see below).**
 
-**13. Idle stock (Alex, 0:35).** $2.58M at retail in store-SKUs with no sale in 8 weeks, against 19.1 weeks of cover
-overall. These are signals for review, not losses.
+**13. Idle stock (Alex, 0:35).** $2.58M of retail value (current selling price, not cost) in store-SKUs with
+no sale in 8 weeks, against 19.0 weeks of cover overall. These are signals for review, not losses.
 
-**14. Rebalancing (Alex, 0:35).** 2,893 of 3,191 stockouts have the same SKU idle at another store, and those
-store-SKUs sold 3,605 units in four weeks. "Most of the stock we need is already in the chain."
+**14. Potential transfers (Alex, 0:35).** 2,893 of 3,191 stockouts have the same SKU idle at another store, and
+those store-SKUs sold 3,605 units in four weeks. "The data points to transfer sources inside the chain. Planners still
+confirm quantities, sizes and costs, because one source can appear for several shortages."
 
 **15. Engineering quality (Byron, 0:25).** 58 of 58 independent checks, 40 of 40 reconciled metrics, automated tests on
 every push, and two full runs with identical results.
@@ -86,7 +88,7 @@ Preparation (before recording): run `bash Docker/up.sh` or the native commands i
 | 0:00 | Executive overview | point at the two KPI rows | "Sales on top, stock position below, all from Gold Delta tables" |
 | 0:15 | sidebar | select Division = Femme Footwear | "Every page filters by division, store and period" |
 | 0:25 | Forecasts and accuracy | move the horizon slider 1 -> 4; point at the shaded windows | "Validation and test windows, and the forward forecast" |
-| 0:50 | Inventory risk and replenishment | scroll to Rebalancing opportunities; sort by units sold | "For each stockout, which store holds the same SKU idle" |
+| 0:50 | Inventory risk and replenishment | scroll to Potential transfer sources; sort by units sold | "For each stockout, which store holds the same SKU idle" |
 | 1:15 | same page | download the CSV of exceptions | "Planners take this list into the weekly review" |
 | 1:25 | Data quality and pipeline | show reconciliation 40/40 and the Delta version table | "The numbers are reconciled and every table is versioned" |
 | 1:45 | sidebar | clear filters | hand back to Alex |

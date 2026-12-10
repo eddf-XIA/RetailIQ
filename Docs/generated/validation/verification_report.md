@@ -1,6 +1,6 @@
 # Independent verification report
 
-Generated 2026-12-10T00:47:33+00:00 by `python -m verification.verify_all` for batch `mendeley-27x8mjm8k4-v1-a0e2ea857009` in 10.7s.
+Generated 2026-12-10T01:37:11+00:00 by `python -m verification.verify_all` for batch `mendeley-27x8mjm8k4-v1-a0e2ea857009` in 12.4s.
 
 Reference values come from the raw source files through `verification/reference.py` (Python standard library only, no pipeline code). Delta tables are read with delta-rs instead of Spark; PostgreSQL is checked with independent SQL.
 

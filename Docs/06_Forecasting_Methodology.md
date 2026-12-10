@@ -51,7 +51,7 @@ L2 1.0, seed 42), with no tuning on the test window.
 
 ## 5. Results (store x division x week, horizons 1-4)
 
-| Model | Validation WAPE | Test WAPE | Both windows WAPE | Both windows bias |
+| Model | Validation WAPE | Test WAPE (out-of-sample) | Validation + test combined WAPE | Combined bias |
 | --- | ---: | ---: | ---: | ---: |
 | **hgb_demand_calendar (champion)** | **48.8%** | 41.6% | **44.7%** | +3.3% |
 | hgb_demand_calendar_inventory | 56.0% | 39.6% | 46.7% | +7.9% |
@@ -62,8 +62,10 @@ L2 1.0, seed 42), with no tuning on the test window.
 **Reading the results honestly:**
 - The champion was chosen on the validation window, which includes the post-holiday collapse. Moving averages carry
   the December peak forward (+57% bias), while the calendar-aware model stays near unbiased (+6%).
-- In the stable spring test window, the 8-week moving average is as accurate as the models (39.6%). The champion does
-  not beat it there (41.6%). The model's value is **robustness across regime changes**, not winning every period.
+- In the stable spring test window, the 8-week moving average is **slightly more accurate** than the champion
+  (39.6% vs 41.6% WAPE). The test window is the only out-of-sample estimate, because the validation window was used
+  to pick the champion. The combined figures above include that selection window.
+- The model's value is **robustness across regime changes**, not winning every period.
 - Inventory features help in the test window but hurt in validation, which is consistent with the left-censored
   inventory coverage early in the history.
 - Summed to chain x division, test WAPE falls to 26-40% by division as store-level noise cancels.
@@ -74,14 +76,20 @@ L2 1.0, seed 42), with no tuning on the test window.
 
 From origin 2026-04-13, chain-total forecasts are about 1,950-1,990 units per week for 4 weeks. Store-level 80%
 intervals use empirical quantiles of scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon,
-because count errors grow with the square root of the level. Fitted on the validation window, these intervals cover
-**82.7%** of test-window actuals (nominal 80%). A first version that pooled additive residuals by volume band was too
-narrow for mid-size series and was replaced (Doc 08, section 6). Chain-level intervals use chain-aggregated
-residuals. The partially observed week of 2026-04-20 (5 of 7 days) shows 883 units.
+because count errors grow with the square root of the level. Fitted on the validation window, these intervals contain
+**82.7%** of the 3,712 test-window store-division-week actuals (nominal 80%). This is a single 8-week check: the cells
+are not independent (the same series and target weeks recur across horizons 1-4), so the effective sample is much
+smaller than 3,712; coverage is marginal (one series, one week), not joint; and the forward intervals use quantiles
+refit on both windows. A first version that pooled additive residuals by volume band was too
+narrow for mid-size series and was replaced (Doc 08, section 6). Weekly store bounds are not summed into multi-week or chain
+totals. The chain-level interval in the forecast report comes from chain-aggregated residuals, with only 16
+chain-weeks per horizon, so it is indicative, not calibrated. The partially observed week of 2026-04-20 (5 of 7 days) shows 883 units.
 
-`mart_replenishment_store_division` divides available units at 2026-04-24 by the mean weekly forecast. Of 116
-store-division series: 66 have 12-26 weeks of cover (hold or reduce inbound), 27 have more than 26 weeks (markdown or
-transfer review), 4 have 4-12 weeks (monitor), and 19 have negligible forecast demand. **None fall below 4 weeks.**
+`mart_replenishment_store_division` divides available units at the end of 2026-04-24 by the mean weekly forecast for
+the full weeks that start **after** that date (2026-04-27 to 2026-05-17, horizons 2-4). The week of 2026-04-20 is
+excluded because 5 of its 7 days precede the stock snapshot. Chain demand for those 3 weeks is 5,924 units, which
+gives 19.0 weeks of cover. Of 116 store-division series: 67 have 12-26 weeks of cover (hold or reduce inbound), 26 have
+more than 26 weeks (markdown or transfer review), 4 have 4-12 weeks (monitor), and 19 have negligible forecast demand. **None fall below 4 weeks.**
 The bands are configurable planning parameters, because lead times and order costs are not in the data.
 
 ## 7. Limitations

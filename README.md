@@ -29,10 +29,10 @@ division, and gives planners a Streamlit dashboard that shows where stock is sho
 | Cross-layer reconciliation | **40/40** metrics equal from source to PostgreSQL, Bronze, Silver and Gold | [reconciliation](Docs/generated/reconciliation/reconciliation.md) |
 | Independent verification | **57/57** checks pass against standard-library recomputation | [verification report](Docs/generated/validation/verification_report.md) |
 | Net sales / gross margin / return rate | $10.48M / 44.2% / 6.1% | dashboard, Gold fact |
-| Forecast accuracy (store x division x week, 1-4 weeks ahead) | 44.7% WAPE across both held-out windows vs. 53.8% for the best baseline | [forecast report](Docs/generated/forecasting/forecast_report.md) |
-| Inventory position (2026-04-24) | 37,576 available units ($3.62M at retail): **19.1 weeks** of forecast cover | dashboard |
+| Forecast accuracy (store x division x week, 1-4 weeks ahead) | Test window: 41.6% WAPE vs. 39.6% for the 8-week average (slightly better); validation + test combined: 44.7% vs. 53.8% | [forecast report](Docs/generated/forecasting/forecast_report.md) |
+| Inventory position (2026-04-24) | 37,576 available units ($3.62M retail value at current selling price, not cost): **19.0 weeks** of forecast cover | dashboard |
 | Idle stock | 69.1% of available units sit in store-SKUs with **no sale in 8 weeks** | dashboard |
-| Availability gaps | **3,191** store-SKUs sold in the last 4 weeks but have nothing on hand | dashboard |
+| Availability gaps | **3,191** store-SKUs sold in the last 4 weeks but have nothing on hand; 2,893 have a potential transfer source (same SKU idle elsewhere) | dashboard |
 
 These are planning indicators computed from recorded stock and observed sales. The source data cannot measure lost
 sales or realized savings, and none are claimed.
@@ -87,7 +87,7 @@ On native Windows, Spark uses a two-class Hadoop file-system shim (`Scripts/tool
 ### Tests
 
 ```bash
-pytest Scripts/tests/unit -q                       # 23 unit tests, no services needed
+pytest Scripts/tests/unit -q                       # 26 unit tests, no services needed
 RETAILIQ_TEST_PG_DATABASE=retailiq_test pytest Scripts/tests -q   # + Spark/Delta and PostgreSQL integration tests
 terraform -chdir=Scripts/infra/terraform test      # credential-free Terraform plan tests (mocked providers)
 ```

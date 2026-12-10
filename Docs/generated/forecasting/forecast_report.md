@@ -42,10 +42,10 @@ MAE and RMSE are in units per store-division-week.
 | validation | naive_last_week | 3,712 | 66,180.000 | 95,461.000 | 16.057 | 27.008 | 0.901 | 0.442 |
 | validation | moving_avg_4w | 3,712 | 66,180.000 | 104,682.250 | 16.316 | 23.885 | 0.915 | 0.582 |
 
-On the test window the champion's WAPE is **41.6%**, against **39.6%** for the best baseline (moving_avg_8w): the champion does **not** beat this baseline on the test window (relative change +5.1%).
+**Test window only:** the champion's WAPE is **41.6%**, against **39.6%** for the best baseline (moving_avg_8w): the champion does **not** beat this baseline on the test window (relative change +5.1%).
 Adding inventory-position features changes test WAPE from 41.6% to 39.6%. Inventory coverage is left-censored early in the history (store-SKUs enter the feed at their first recorded change), which limits how much these features can contribute.
 
-Both evaluation windows together (16 target weeks, a seasonal transition plus a stable period):
+**Validation and test windows combined** (16 target weeks: a seasonal transition plus a stable period). Note that the champion was selected on the validation window, so the combined figure is not a pure out-of-sample estimate; the test-window figure above is.
 
 | model | n | actual_units | mae | rmse | wape | bias |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Both evaluation windows together (16 target weeks, a seasonal transition plus a 
 | naive_last_week | 7,424 | 151,884.000 | 13.152 | 22.275 | 0.643 | 0.226 |
 | moving_avg_4w | 7,424 | 151,884.000 | 13.301 | 20.370 | 0.650 | 0.252 |
 
-Read together: the validation window spans the post-holiday drop, where moving averages carry the December peak forward (moving_avg_8w bias +57.0%), while the champion's calendar-aware model stays near unbiased (+6.1%). In the stable spring test window the long moving average is competitive. The champion's value is **robustness across regime changes**. It does not win every window.
+Read together: the validation window spans the post-holiday drop, where moving averages carry the December peak forward (moving_avg_8w bias +57.0%), while the champion's calendar-aware model stays near unbiased (+6.1%). In the stable spring test window the 8-week moving average is slightly **more** accurate than the champion. The champion's value is **robustness across regime changes**; it does not win every window.
 
 ![WAPE by model](wape_by_model.png)
 
@@ -130,9 +130,9 @@ Aggregated to chain x division (store forecasts summed), error falls because sto
 
 ## 7. Forward forecast (all stores)
 
-Origin: last complete week 2026-04-13. The 80% interval uses empirical residual quantiles of the champion by horizon (validation + test backtests), estimated on chain-aggregated residuals for this table. Store-level intervals are stored in `gold.forecast_future`. The first target week is partially observed in the source (5 trading days). Its partial actual is shown for reference, not as an accuracy test.
+Origin: last complete week 2026-04-13. The chain-level 80% interval in this table comes from empirical quantiles of **chain-aggregated** backtest residuals by horizon (validation + test); it is not a sum of store-level bounds, and with only 16 chain-weeks per horizon it is indicative, not calibrated. Store-level intervals are stored in `gold.forecast_future`. The first target week is partially observed in the source (5 trading days). Its partial actual is shown for reference, not as an accuracy test.
 
-Store-level intervals use scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon, because count errors grow with the square root of the level. **Calibration:** with quantiles fitted on the validation window, 82.7% of test-window actuals fall inside the nominal 80% interval.
+Store-level intervals use scaled residuals z = (actual - forecast) / sqrt(max(forecast, 1)) by horizon, because count errors grow with the square root of the level. **Calibration check:** with quantiles fitted on the validation window, 82.7% of the 3712 test-window store-division-week forecasts fall inside their nominal 80% interval. Limitations: one 8-week test window; the cells are not independent (the same series and target weeks recur across horizons 1-4), so the effective sample is much smaller than the cell count; coverage is marginal (one series, one week), not joint across weeks or stores; and the forward intervals use quantiles refit on both windows. Store-level weekly bounds must not be summed into multi-week or chain totals.
 
 | target_week | horizon | forecast | chain_lo80 | chain_hi80 | partial_actual_units |
 | --- | --- | --- | --- | --- | --- |
@@ -143,15 +143,15 @@ Store-level intervals use scaled residuals z = (actual - forecast) / sqrt(max(fo
 
 ## 8. Replenishment planning view (decision support)
 
-Weeks of cover = available units at the data end date / mean weekly forecast for the next 4 weeks.
+Weeks of cover = available units at the end of the data end date / mean weekly forecast for the full target weeks that start **after** that date (horizons 2-4). The week containing the data end date is excluded because most of its days precede the stock snapshot.
 The action bands (<4, 4-12, 12-26, >26 weeks) are configurable planning parameters. Supplier lead times and order costs are not in the source, so these are recommendations to review, not measured savings.
 
-| planning_action | series | available_units | forecast_next_4w |
+| planning_action | series | available_units | forecast_next_3w |
 | --- | --- | --- | --- |
-| Hold or reduce inbound | 66 | 25,187 | 5,870.6 |
-| Markdown or transfer review | 27 | 10,340 | 1,259.4 |
-| Monitor | 4 | 1,845 | 738.8 |
-| Negligible forecast demand | 19 | 204 | 4.3 |
+| Hold or reduce inbound | 67 | 25,423 | 4,448.5 |
+| Markdown or transfer review | 26 | 10,104 | 923.4 |
+| Monitor | 4 | 1,845 | 549.2 |
+| Negligible forecast demand | 19 | 204 | 3.2 |
 
 ## 9. Limitations
 

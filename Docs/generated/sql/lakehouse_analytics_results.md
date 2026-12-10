@@ -7,7 +7,7 @@ SQL source: `Scripts/sql/lakehouse/gold_analytics.sql`.
 
 **Question:** Star-schema join - monthly net sales, margin and discount share by division
 
-Rows returned: 12 · execution time: 16,452 ms
+Rows returned: 12 · execution time: 12,129 ms
 
 | year_month | product_division | net_sales | margin_pct | discounted_unit_pct |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Rows returned: 12 · execution time: 16,452 ms
 
 **Question:** Average daily units on holiday/event days vs other trading days
 
-Rows returned: 12 · execution time: 1,483 ms
+Rows returned: 12 · execution time: 1,067 ms
 
 | day_type | days | avg_units_per_day |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Rows returned: 12 · execution time: 1,483 ms
 
 **Question:** Store rank within each division by gross units (DENSE_RANK) and gap to leader
 
-Rows returned: 9 · execution time: 2,225 ms
+Rows returned: 9 · execution time: 2,070 ms
 
 | product_division | store_code | units | division_rank | gap_to_leader |
 | --- | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Rows returned: 9 · execution time: 2,225 ms
 
 **Question:** Month-end chain on-hand from the daily snapshot fact (partition pruning by month)
 
-Rows returned: 11 · execution time: 5,888 ms
+Rows returned: 11 · execution time: 5,222 ms
 
 | snapshot_month | month_end | available_units_month_end | retail_value_month_end |
 | --- | --- | --- | --- |
@@ -87,7 +87,7 @@ Rows returned: 11 · execution time: 5,888 ms
 
 **Question:** Weekly sell-through rate = gross units / (units sold + end-of-week available), by division
 
-Rows returned: 3 · execution time: 1,208 ms
+Rows returned: 3 · execution time: 1,214 ms
 
 | division | avg_weekly_sell_through_pct | median_pct |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ Rows returned: 3 · execution time: 1,208 ms
 
 **Question:** Running cumulative net sales by division across weeks (window frame)
 
-Rows returned: 8 · execution time: 736 ms
+Rows returned: 8 · execution time: 740 ms
 
 | week_start | division | week_net_sales | cumulative_net_sales |
 | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ Rows returned: 8 · execution time: 736 ms
 
 **Question:** Inventory risk tiers - store-SKUs, units and retail value at stake (as of data end)
 
-Rows returned: 7 · execution time: 1,281 ms
+Rows returned: 7 · execution time: 1,366 ms
 
 | risk_tier | store_skus | available_units | available_retail_value | share_of_units_pct |
 | --- | --- | --- | --- | --- |
@@ -132,7 +132,7 @@ Rows returned: 7 · execution time: 1,281 ms
 
 **Question:** Store-SKUs out of stock despite demand in the last 4 weeks, by category
 
-Rows returned: 10 · execution time: 421 ms
+Rows returned: 10 · execution time: 418 ms
 
 | division | category | out_of_stock_store_skus | units_sold_last_4w |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ Rows returned: 10 · execution time: 421 ms
 
 **Question:** SCD Type 2 integrity - every fact row joins exactly one dimension version on its date
 
-Rows returned: 1 · execution time: 1,179 ms
+Rows returned: 1 · execution time: 1,113 ms
 
 | fact_rows | rows_with_exactly_one_product_version |
 | --- | --- |
@@ -161,7 +161,7 @@ Rows returned: 1 · execution time: 1,179 ms
 
 **Question:** Test-window accuracy by model (from forecast_metrics)
 
-Rows returned: 5 · execution time: 1,264 ms
+Rows returned: 5 · execution time: 933 ms
 
 | model | n | mae | rmse | wape_pct | bias_pct | is_champion |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -175,17 +175,17 @@ Rows returned: 5 · execution time: 1,264 ms
 
 **Question:** Planning actions by division (weeks of forecast cover)
 
-Rows returned: 10 · execution time: 2,503 ms
+Rows returned: 10 · execution time: 1,131 ms
 
-| division | planning_action | store_series | available_units | forecast_units_next_4w | median_weeks_of_cover |
+| division | planning_action | store_series | available_units | forecast_units_next_3w | median_weeks_of_cover |
 | --- | --- | --- | --- | --- | --- |
-| Femme Footwear | Hold or reduce inbound | 25 | 6061 | 1350.0 | 18.8 |
-| Femme Footwear | Markdown or transfer review | 14 | 3913 | 440.0 | 35.4 |
-| Femme Footwear | Monitor | 1 | 220 | 83.0 | 10.7 |
-| Junior Apparel | Markdown or transfer review | 7 | 3039 | 354.0 | 34.7 |
-| Junior Apparel | Hold or reduce inbound | 9 | 2787 | 617.0 | 17.3 |
-| Junior Apparel | Monitor | 1 | 662 | 280.0 | 9.5 |
-| Junior Apparel | Negligible forecast demand | 19 | 204 | 4.0 | 0.0 |
-| Scholar Footwear | Hold or reduce inbound | 32 | 16339 | 3903.0 | 16.1 |
-| Scholar Footwear | Markdown or transfer review | 6 | 3388 | 465.0 | 28.7 |
-| Scholar Footwear | Monitor | 2 | 963 | 376.0 | 10.3 |
+| Femme Footwear | Hold or reduce inbound | 26 | 6297 | 1048.0 | 18.7 |
+| Femme Footwear | Markdown or transfer review | 13 | 3677 | 306.0 | 35.8 |
+| Femme Footwear | Monitor | 1 | 220 | 62.0 | 10.6 |
+| Junior Apparel | Markdown or transfer review | 7 | 3039 | 266.0 | 34.8 |
+| Junior Apparel | Hold or reduce inbound | 9 | 2787 | 463.0 | 17.4 |
+| Junior Apparel | Monitor | 1 | 662 | 207.0 | 9.6 |
+| Junior Apparel | Negligible forecast demand | 19 | 204 | 3.0 | 0.0 |
+| Scholar Footwear | Hold or reduce inbound | 32 | 16339 | 2938.0 | 16.0 |
+| Scholar Footwear | Markdown or transfer review | 6 | 3388 | 352.0 | 28.5 |
+| Scholar Footwear | Monitor | 2 | 963 | 281.0 | 10.3 |
