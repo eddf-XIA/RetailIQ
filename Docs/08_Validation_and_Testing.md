@@ -51,8 +51,10 @@ keys (FK).
 
 | Workflow | Run | Commit | Result |
 | --- | --- | --- | --- |
-| **CI (release)** | [48442881105](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881105) | `e32a8a2` | success: lint + unit (1 min 17 s), static/IaC (29 s), integration (6 min 22 s) |
-| **End-to-end (release)** | [48442881008](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881008) | `e32a8a2` | success in 21 min 46 s: build images, pipeline twice, idempotency assertions, verification container, dashboard health, smoke test of 6 pages; evidence artifact `e2e-evidence` |
+| **CI (release, after the final quality revision)** | [48450869977](https://github.com/eddf-XIA/RetailIQ/actions/runs/48450869977) | `0fc02fc` | success: lint + unit (1 min 14 s), static/IaC (43 s), integration (5 min 36 s) |
+| **End-to-end (release, after the final quality revision)** | [48450870140](https://github.com/eddf-XIA/RetailIQ/actions/runs/48450870140) | `0fc02fc` | success in 16 min 9 s; container verification 54 PASS / 2 SKIP; replenishment counts 67/26/4/19 and forecast metrics identical to the local run |
+| CI | [48442881105](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881105) | `e32a8a2` | success: lint + unit (1 min 17 s), static/IaC (29 s), integration (6 min 22 s) |
+| End-to-end | [48442881008](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881008) | `e32a8a2` | success in 21 min 46 s: build images, pipeline twice, idempotency assertions, verification container, dashboard health, smoke test of 6 pages; evidence artifact `e2e-evidence` |
 | CI | [48440062393](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062393) | `048b354` | success |
 | End-to-end | [48440062583](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062583) | `048b354` | success in 15 min 23 s |
 
