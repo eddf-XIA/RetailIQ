@@ -51,9 +51,13 @@ keys (FK).
 
 | Workflow | Run | Commit | Result |
 | --- | --- | --- | --- |
-| CI | [48440062393](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062393) | `048b354` | success: lint + unit (1 min 17 s), static/IaC (18 s), integration (8 min 52 s) |
-| End-to-end (Docker, full dataset) | [48440062583](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062583) | `048b354` | success in 15 min 23 s: build images, pipeline twice, idempotency assertions, verification container, dashboard health, smoke test of 6 pages; evidence artifact `e2e-evidence` |
-| CI (earlier) | [48438436505](https://github.com/eddf-XIA/RetailIQ/actions/runs/48438436505) | `b91a1d9` | success |
+| **CI (release)** | [48442881105](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881105) | `e32a8a2` | success: lint + unit (1 min 17 s), static/IaC (29 s), integration (6 min 22 s) |
+| **End-to-end (release)** | [48442881008](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881008) | `e32a8a2` | success in 21 min 46 s: build images, pipeline twice, idempotency assertions, verification container, dashboard health, smoke test of 6 pages; evidence artifact `e2e-evidence` |
+| CI | [48440062393](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062393) | `048b354` | success |
+| End-to-end | [48440062583](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062583) | `048b354` | success in 15 min 23 s |
+
+Earlier failing runs in the Actions history (actionlint findings, missing `pipefail`, and volume or UID permissions
+in containers) are listed in section 6 together with their fixes.
 
 The repository is private, so the links open only for accounts with access.
 
