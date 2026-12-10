@@ -460,6 +460,13 @@ def run(skip_postgres: bool = False) -> int:
         int(inv["negative_book_stock"]),
         "state at data end < 0",
     )
+    v.check(
+        "dashboard",
+        "Out-of-stock store-SKUs whose SKU is idle at another store",
+        pos["oos_with_idle_elsewhere"],
+        int(Q.transfer_summary(con, Q.Filters())["with_idle_elsewhere"]),
+        "set logic over bisect-derived end positions and raw 8-week sales",
+    )
     rank = Q.store_ranking(con, Q.Filters())
     top = sorted(ref.store_net_sales.items(), key=lambda kv: kv[1], reverse=True)[:5]
     v.check(

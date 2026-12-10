@@ -114,6 +114,37 @@ def render() -> None:
         "not in the source data, so these are review prompts, not optimized orders."
     )
 
+    st.subheader("Rebalancing opportunities")
+    t = state.q(Q.transfer_summary, f)
+    if t["oos_store_skus"]:
+        share = t["with_idle_elsewhere"] / t["oos_store_skus"]
+        theme.finding(
+            f"<b>{theme.num(t['with_idle_elsewhere'])}</b> of {theme.num(t['oos_store_skus'])} out-of-stock "
+            f"store-SKUs ({theme.pct(share)}) have the same SKU idle or in excess at another store. Those "
+            f"store-SKUs sold <b>{theme.num(t['coverable_units'])}</b> units in the last 4 weeks."
+        )
+    cand = state.q(Q.transfer_candidates, f, 500)
+    st.dataframe(
+        cand,
+        hide_index=True,
+        use_container_width=True,
+        height=320,
+        column_config={
+            "short_store": "Store out of stock",
+            "sku": "SKU",
+            "division": "Division",
+            "category": "Category",
+            "units_sold_last_4w": "Units sold, last 4 wks",
+            "stores_with_idle_stock": "Stores holding idle stock",
+            "idle_units_elsewhere": "Idle units elsewhere",
+            "largest_idle_store": "Largest idle holder",
+        },
+    )
+    theme.note(
+        "Transfer candidates are review prompts: transfer costs, size runs and store clusters are not in the "
+        "source data."
+    )
+
     st.subheader("Store-SKU exceptions")
     tiers = risk["risk_tier"].tolist()
     default = [t for t in ("Out of stock - recent demand", "Negative book stock") if t in tiers]

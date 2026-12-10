@@ -181,9 +181,27 @@ def position_at_end(ref: Reference) -> dict:
             negative += 1
         elif qty <= 0 and recent.get((store, product), 0) > 0:
             oos_recent += 1
+    # Transfer opportunity: an out-of-stock pair whose SKU is idle (no sale in 8 weeks) or in excess (>26 weeks
+    # of cover at the 8-week rate) with stock on hand at another store.
+    sold8 = defaultdict(int)
+    for store, product, d, qty, is_ret in ref.sales_lines:
+        if not is_ret and d > d_end - timedelta(days=56):
+            sold8[(store, product)] += qty
+    idle_at = defaultdict(set)
+    oos_pairs = []
+    for store, product in ref.intervals:
+        q = state_on(ref, store, product, d_end)
+        qty = 0 if q is None else q
+        rate = sold8.get((store, product), 0) / 8
+        if qty > 0 and (rate == 0 or qty / rate > 26):
+            idle_at[product].add(store)
+        if qty == 0 and recent.get((store, product), 0) > 0:
+            oos_pairs.append((store, product))
+    with_idle = sum(1 for s, p in oos_pairs if idle_at[p] - {s})
     return {
         "available_units": available,
         "oos_recent_demand": oos_recent,
         "negative_book_stock": negative,
         "store_sku_pairs": len(ref.intervals),
+        "oos_with_idle_elsewhere": with_idle,
     }

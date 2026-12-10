@@ -218,6 +218,56 @@ def risk_items(con: duckdb.DuckDBPyConnection, f: Filters, tiers: list[str], lim
     )
 
 
+_TRANSFER = """
+    WITH oos AS (
+        SELECT store, product_no, division, category, units_last_4w
+        FROM mart_inventory_risk_store_sku
+        WHERE risk_tier = 'Out of stock - recent demand' AND {where}
+    ),
+    idle AS (  -- the same SKU holding stock without recent sales (or in excess) at another store
+        SELECT store, product_no, available_units
+        FROM mart_inventory_risk_store_sku
+        WHERE risk_tier IN ('No sales in 8 weeks', 'Excess cover (>26 wks)') AND available_units > 0
+    )
+"""
+
+
+def transfer_summary(con: duckdb.DuckDBPyConnection, f: Filters) -> pd.Series:
+    """Out-of-stock store-SKUs with recent demand whose SKU is idle at another store."""
+    where, params = _clause(f, "store", "division", None)
+    return query(
+        con,
+        _TRANSFER.format(where=where)
+        + """
+        SELECT COUNT(*) AS oos_store_skus,
+               COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM idle i WHERE i.product_no = o.product_no
+                                                                  AND i.store <> o.store)) AS with_idle_elsewhere,
+               SUM(units_last_4w) AS oos_units_last_4w,
+               SUM(units_last_4w) FILTER (WHERE EXISTS (SELECT 1 FROM idle i WHERE i.product_no = o.product_no
+                                                                          AND i.store <> o.store)) AS coverable_units
+        FROM oos o""",
+        params,
+    ).iloc[0]
+
+
+def transfer_candidates(con: duckdb.DuckDBPyConnection, f: Filters, limit: int = 500) -> pd.DataFrame:
+    where, params = _clause(f, "store", "division", None)
+    return query(
+        con,
+        _TRANSFER.format(where=where)
+        + f"""
+        SELECT o.store AS short_store, o.product_no AS sku, o.division, o.category,
+               o.units_last_4w AS units_sold_last_4w,
+               COUNT(i.store) AS stores_with_idle_stock, SUM(i.available_units) AS idle_units_elsewhere,
+               ARG_MAX(i.store, i.available_units) AS largest_idle_store
+        FROM oos o JOIN idle i ON i.product_no = o.product_no AND i.store <> o.store
+        GROUP BY 1, 2, 3, 4, 5
+        ORDER BY units_sold_last_4w DESC, idle_units_elsewhere DESC
+        LIMIT {int(limit)}""",
+        params,
+    )
+
+
 def replenishment(con: duckdb.DuckDBPyConnection, f: Filters) -> pd.DataFrame:
     where, params = _clause(f, "store", "division", None)
     return query(
