@@ -1,0 +1,116 @@
+name: End-to-end (Docker, full dataset)
+
+# Builds both images, runs the complete pipeline in containers against the full Mendeley
+# dataset (retrieved from the official API with SHA-256 checks), reruns it to prove
+# idempotency, runs the independent verification suite, then starts the dashboard and
+# smoke-tests every page in headless Chrome.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Scripts/retailiq/**"
+      - "Scripts/sql/**"
+      - "Scripts/verification/**"
+      - "BI/**"
+      - "Docker/**"
+      - "requirements/**"
+      - ".github/workflows/e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Containers + full pipeline + verification + dashboard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      COMPOSE: docker compose -f Docker/docker-compose.yml
+      RETAILIQ_SPARK_DRIVER_MEMORY: 6g
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build pipeline image
+        run: >-
+          docker buildx build -f Docker/pipeline.Dockerfile -t retailiq-pipeline:local --load
+          --cache-from type=gha,scope=pipeline --cache-to type=gha,mode=max,scope=pipeline .
+
+      - name: Build dashboard image
+        run: >-
+          docker buildx build -f Docker/dashboard.Dockerfile -t retailiq-dashboard:local --load
+          --cache-from type=gha,scope=dashboard --cache-to type=gha,mode=max,scope=dashboard .
+
+      - name: Image facts
+        run: |
+          docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep retailiq
+          docker run --rm --entrypoint java retailiq-pipeline:local -version
+          docker run --rm --entrypoint python retailiq-pipeline:local -c "import pyspark, delta, deltalake; print('pyspark', pyspark.__version__)"
+          docker run --rm --entrypoint id retailiq-pipeline:local
+
+      - name: Create ephemeral database secret
+        run: |
+          mkdir -p -m 700 Docker/secrets data/source Docs/generated
+          openssl rand -hex 24 > Docker/secrets/pg_password.txt
+          chmod 644 Docker/secrets/pg_password.txt
+          echo "RETAILIQ_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "RETAILIQ_GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Start PostgreSQL 17
+        run: $COMPOSE up -d --wait postgres
+
+      - name: "Pipeline run 1: acquire -> profile -> OLTP -> Lakehouse -> forecast -> reconcile -> EDA"
+        run: $COMPOSE run --rm pipeline 2>&1 | tee pipeline-run1.log
+
+      - name: "Pipeline run 2: rerun every step (idempotency)"
+        run: $COMPOSE run --rm pipeline 2>&1 | tee pipeline-run2.log
+
+      - name: Assert the rerun inserted nothing
+        run: |
+          grep -h '"msg": "OLTP load committed"' pipeline-run2.log | tee /dev/stderr | grep -q '"inserted_sales": 0, "upserted_inventory": 0'
+          grep -h '"msg": "lakehouse.silver finished"' pipeline-run2.log | tee /dev/stderr \
+            | grep -q '"sales_line": {"operation": "MERGE", "inserted": 0, "updated": 0}'
+          grep -h '"msg": "Landing file already verified; reusing"' pipeline-run2.log | wc -l | grep -qx 2
+
+      - name: Independent verification suite
+        run: $COMPOSE --profile verify run --rm verify 2>&1 | tee verification.log
+
+      - name: Start dashboard and wait for health
+        run: |
+          $COMPOSE up -d --no-deps --wait dashboard
+          curl -fsS http://127.0.0.1:8501/_stcore/health
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Dashboard smoke test (every page in headless Chrome)
+        run: |
+          pip install selenium==4.38.0
+          python Scripts/tools/dashboard_screenshots.py http://127.0.0.1:8501 e2e-artifacts/screenshots
+
+      - name: Collect logs and reports
+        if: always()
+        run: |
+          mkdir -p e2e-artifacts
+          cp -r Docs/generated e2e-artifacts/reports 2>/dev/null || true
+          cp ./*.log e2e-artifacts/ 2>/dev/null || true
+          $COMPOSE logs --no-color > e2e-artifacts/compose.log 2>&1 || true
+          $COMPOSE ps -a > e2e-artifacts/compose-ps.txt 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-evidence
+          path: e2e-artifacts
+          retention-days: 30
+
+      - name: Tear down
+        if: always()
+        run: $COMPOSE --profile verify down -v --remove-orphans

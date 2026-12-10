@@ -38,7 +38,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "Scripts/tests/**" = ["S101", "PLR2004", "S311"]
-"Scripts/verification/**" = ["S101"]
+"Scripts/verification/**" = ["S101", "S603", "S607"]  # assertions; git ls-files scan
 "Scripts/tools/**" = ["S603", "S607"]  # developer tools invoke fixed local binaries
 # Report renderers hold long Markdown prose lines; code in them is formatter-wrapped.
 "Scripts/retailiq/quality/profiling.py" = ["E501"]
