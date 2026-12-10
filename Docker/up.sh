@@ -14,7 +14,8 @@ compose=(docker compose -f docker-compose.yml)
 mkdir -p ../Docs/generated ../data/source
 # The directory blocks other host users; the file itself must stay readable (0644) because the
 # postgres image reads POSTGRES_PASSWORD_FILE after dropping to its own unprivileged user.
-mkdir -p -m 700 secrets
+mkdir -p secrets
+chmod 700 secrets
 if [[ ! -s secrets/pg_password.txt ]]; then
   python3 -c 'import secrets; print(secrets.token_urlsafe(24))' > secrets/pg_password.txt 2>/dev/null \
     || head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32 > secrets/pg_password.txt

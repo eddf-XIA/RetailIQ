@@ -36,6 +36,17 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # One-shot: hand the lakehouse volume to the runtime UID (named volumes start root-owned).
+  init-volumes:
+    image: retailiq-pipeline:local
+    build:
+      context: ..
+      dockerfile: Docker/pipeline.Dockerfile
+    user: "0:0"
+    entrypoint: ["sh", "-c", "mkdir -p /data/logs && chown -R ${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001} /data"]
+    volumes:
+      - lakehouse:/data
+
   pipeline:
     build:
       context: ..
@@ -44,6 +55,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      init-volumes:
+        condition: service_completed_successfully
     environment: *pipeline-env
     secrets: [pg_password]
     user: "${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001}"
@@ -59,6 +72,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      init-volumes:
+        condition: service_completed_successfully
     environment:
       <<: *pipeline-env
     secrets: [pg_password]

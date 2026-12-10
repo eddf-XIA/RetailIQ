@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash # -eo pipefail
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
