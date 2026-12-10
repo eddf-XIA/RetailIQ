@@ -36,16 +36,19 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # One-shot: hand the lakehouse volume to the runtime UID (named volumes start root-owned).
+  # One-shot, as root: hand the root-owned lakehouse volume to the image user (10001) and make the
+  # bind-mounted reports directory writable for it. Pipeline containers then run as the image user,
+  # which exists in /etc/passwd (Hadoop's login module requires a named user).
   init-volumes:
     image: retailiq-pipeline:local
     build:
       context: ..
       dockerfile: Docker/pipeline.Dockerfile
     user: "0:0"
-    entrypoint: ["sh", "-c", "mkdir -p /data/logs && chown -R ${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001} /data"]
+    entrypoint: ["sh", "-c", "mkdir -p /data/logs && chown -R 10001:10001 /data && chmod -R a+rwX /reports"]
     volumes:
       - lakehouse:/data
+      - ../Docs/generated:/reports
 
   pipeline:
     build:
@@ -59,7 +62,6 @@ services:
         condition: service_completed_successfully
     environment: *pipeline-env
     secrets: [pg_password]
-    user: "${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001}"
     volumes:
       - lakehouse:/data
       - ../Docs/generated:/reports
@@ -77,7 +79,6 @@ services:
     environment:
       <<: *pipeline-env
     secrets: [pg_password]
-    user: "${RETAILIQ_UID:-10001}:${RETAILIQ_GID:-10001}"
     volumes:
       - lakehouse:/data
       - ../Docs/generated:/reports

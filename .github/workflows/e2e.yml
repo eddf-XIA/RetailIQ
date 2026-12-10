@@ -64,8 +64,6 @@ jobs:
           chmod 700 Docker/secrets
           openssl rand -hex 24 > Docker/secrets/pg_password.txt
           chmod 644 Docker/secrets/pg_password.txt
-          echo "RETAILIQ_UID=$(id -u)" >> "$GITHUB_ENV"
-          echo "RETAILIQ_GID=$(id -g)" >> "$GITHUB_ENV"
 
       - name: Start PostgreSQL 17
         run: $COMPOSE up -d --wait postgres

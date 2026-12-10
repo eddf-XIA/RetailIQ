@@ -23,13 +23,6 @@ if [[ ! -s secrets/pg_password.txt ]]; then
   echo "Created Docker/secrets/pg_password.txt"
 fi
 
-# Run containers as the invoking user so generated reports in Docs/generated stay writable.
-if [[ "$(uname -s)" == "Linux" ]]; then
-  RETAILIQ_UID="$(id -u)"
-  RETAILIQ_GID="$(id -g)"
-  export RETAILIQ_UID RETAILIQ_GID
-fi
-
 "${compose[@]}" build
 "${compose[@]}" up -d postgres
 "${compose[@]}" run --rm pipeline
