@@ -19,15 +19,32 @@ division, and gives planners a Streamlit dashboard that shows where stock is sho
 | Dashboard | Streamlit + Plotly over Gold Delta tables (delta-rs + DuckDB SQL) | Cloud Run service (scale to zero) |
 | DevOps | Docker, Docker Compose, GitHub Actions CI + end-to-end, pytest | Terraform, Cloud Build, Artifact Registry, Secret Manager, IAM |
 
+The local and container profiles run end to end on the full dataset. The Google Cloud profile is configured and
+statically validated (Terraform validate, TFLint, mocked-provider plan tests, ShellCheck, deploy-script dry run) but
+has not been deployed: no authorized GCP project was available, and no cloud resources were created. See
+[Docs/07_Cloud_Deployment.md](Docs/07_Cloud_Deployment.md).
+
+## Deliverables
+
+| Deliverable | Location |
+| --- | --- |
+| Executive slide deck | [Docs/presentation/RetailIQ_Final_Presentation.pptx](Docs/presentation/RetailIQ_Final_Presentation.pptx) and [.pdf](Docs/presentation/RetailIQ_Final_Presentation.pdf) |
+| Recorded briefing (MP4, 14 min 57 s) | `Video/RetailIQ_Final_Presentation.mp4` in the submission ZIP (not stored on GitHub because of its size) |
+| Interactive dashboard | [BI/app.py](BI/app.py) (Streamlit; screenshots in [Docs/generated/dashboard/](Docs/generated/dashboard/)) |
+| Week 4 scope approval materials | [Docs/scope_approval/](Docs/scope_approval/) (planning note and proposal deck, unchanged) |
+| Executive summary and recommendations | [Docs/00_Executive_Summary.md](Docs/00_Executive_Summary.md) |
+| References (APA) | [References.md](References.md) |
+| Source repository | <https://github.com/eddf-XIA/RetailIQ> |
+
 ## Key results (from the full dataset)
 
 | Measure | Value | Source |
 | --- | --- | --- |
 | Records ingested | 125,751 sales lines + 284,755 inventory states = **410,506** | [data profile](Docs/generated/profiling/data_profile.md) |
 | Coverage | 40 stores, 2,326 SKUs, 3 divisions, 2025-06-01 to 2026-04-24 | [data profile](Docs/generated/profiling/data_profile.md) |
-| Data-quality checks | 36 checks: 23 pass, 6 warn (kept and flagged), 7 informational, **0 hard failures** | [DQ catalog](Docs/generated/profiling/dq_checks.csv) |
+| Data-quality checks | 36 checks: 23 pass, 6 warn (kept and flagged), 7 informational, **0 hard failures** | [DQ catalog](Docs/generated/profiling/data_profile.md#3-data-quality-check-catalog) |
 | Cross-layer reconciliation | **40/40** metrics equal from source to PostgreSQL, Bronze, Silver and Gold | [reconciliation](Docs/generated/reconciliation/reconciliation.md) |
-| Independent verification | **57/57** checks pass against standard-library recomputation | [verification report](Docs/generated/validation/verification_report.md) |
+| Independent verification | **58/58** checks pass against standard-library recomputation | [verification report](Docs/generated/validation/verification_report.md) |
 | Net sales / gross margin / return rate | $10.48M / 44.2% / 6.1% | dashboard, Gold fact |
 | Forecast accuracy (store x division x week, 1-4 weeks ahead) | Test window: 41.6% WAPE vs. 39.6% for the 8-week average (slightly better); validation + test combined: 44.7% vs. 53.8% | [forecast report](Docs/generated/forecasting/forecast_report.md) |
 | Inventory position (2026-04-24) | 37,576 available units ($3.62M retail value at current selling price, not cost): **19.0 weeks** of forecast cover | dashboard |
@@ -117,18 +134,27 @@ dashboard and smoke-test every page in headless Chrome ([e2e.yml](.github/workfl
 ```
 README.md                  this file
 References.md              APA citations for data, software and documentation
-Docs/                      project documentation, generated reports, diagrams, presentation, scope materials
+Docs/                      technical documentation (00-08) and diagrams
+Docs/generated/            pipeline outputs: profiling, data dictionaries, ERD, EDA, SQL results, forecasts,
+                           reconciliation, verification, dashboard screenshots
+Docs/presentation/         final executive deck (PPTX and PDF)
+Docs/scope_approval/       Week 4 scope approval materials
 Scripts/retailiq/          pipeline package (ingest, quality, oltp, lakehouse, forecasting)
 Scripts/sql/               PostgreSQL DDL/DML/analytics and Spark SQL analytics
 Scripts/verification/      independent verification suite
 Scripts/tests/             pytest unit and integration tests (+ SHA-pinned fixtures)
 Scripts/infra/             Terraform (GCP) and gcloud deployment scripts
-Scripts/tools/             developer tools (local PostgreSQL, jars, catalog docs, screenshots, Windows FS shim)
+Scripts/tools/             local PostgreSQL, Delta jar download, catalog docs, dashboard screenshots, fixtures,
+                           Windows file-system shim
 Docker/                    Dockerfiles, docker-compose.yml, one-command start script
 .github/workflows/         CI and end-to-end workflows
 BI/                        Streamlit dashboard
-Video/                     presentation video link (recorded by the team)
+Video/                     recorded executive briefing (MP4; in the submission ZIP only)
 ```
+
+Runtime state is not part of the repository: `data/` (landing files, Delta tables, JSON logs), `.local/` (native
+PostgreSQL cluster and Delta jars) and `Docker/secrets/` (generated database password) are created on first run and
+are git-ignored.
 
 ## Documentation
 
@@ -137,18 +163,27 @@ Video/                     presentation video link (recorded by the team)
 | [Docs/00_Executive_Summary.md](Docs/00_Executive_Summary.md) | Business problem, stakeholders, questions, findings, recommendations |
 | [Docs/01_Requirements_Traceability.md](Docs/01_Requirements_Traceability.md) | Every specification requirement mapped to implementation and evidence |
 | [Docs/02_Architecture_and_Decisions.md](Docs/02_Architecture_and_Decisions.md) | Architecture, decision records (incl. Snowflake -> Spark/Delta), OLTP vs. Lakehouse trade-offs |
-| [Docs/03_Data_Provenance_and_Governance.md](Docs/03_Data_Provenance_and_Governance.md) | Source, license, dataset reconciliation, verified vs. earlier claims, privacy |
+| [Docs/03_Data_Provenance_and_Governance.md](Docs/03_Data_Provenance_and_Governance.md) | Source, license, differences from the Week 4 scope, governance controls, privacy |
 | [Docs/04_Data_Model_and_Dictionary.md](Docs/04_Data_Model_and_Dictionary.md) | ERD, 3NF rationale, generated data dictionaries |
 | [Docs/05_Lakehouse_Design.md](Docs/05_Lakehouse_Design.md) | Medallion tables, grains, keys, partitioning, SCD2, incremental processing |
 | [Docs/06_Forecasting_Methodology.md](Docs/06_Forecasting_Methodology.md) | Grain choice, leakage controls, models, evaluation |
 | [Docs/07_Cloud_Deployment.md](Docs/07_Cloud_Deployment.md) | GCP architecture, Terraform, deployment runbook, cost controls |
 | [Docs/08_Validation_and_Testing.md](Docs/08_Validation_and_Testing.md) | Commands, test results, CI runs, verification, known limitations |
-| [Docs/09_Presentation_Script_and_Demo.md](Docs/09_Presentation_Script_and_Demo.md) | 3-speaker script and live demo plan |
-| [Docs/10_AI_Use_and_Human_Tasks.md](Docs/10_AI_Use_and_Human_Tasks.md) | AI-assistance disclosure and items that need the team |
 
-## Presentation video
+## Team
 
-The recorded executive briefing (10-15 minutes, all three team members) will be linked here by the team: `TBD`.
+| Member | Area in the briefing |
+| --- | --- |
+| Byron Xia | Ingestion, data quality, PostgreSQL, Lakehouse, DevOps |
+| Alex Mao | Business case, findings, recommendations |
+| Guozheng Wang | Forecasting, dashboard, Google Cloud deployment configuration |
+
+## AI assistance
+
+The team used an AI coding assistant (Claude Code) to help design, implement, test and document the platform,
+including code, SQL, infrastructure configuration, documentation and draft presentation material. All reported
+figures come from executed runs on the full dataset; the evidence is in `Docs/generated/` and the GitHub Actions run
+logs listed in [Docs/08_Validation_and_Testing.md](Docs/08_Validation_and_Testing.md).
 
 ## Data and license
 

@@ -1,8 +1,9 @@
-# Requirements traceability matrix and final audit
+# Requirements traceability matrix
 
 Source of requirements: *CNDE Final Project Specification & Implementation Guide* (official PDF). Status:
 **Met** = implemented and verified by execution; **Met (static)** = implemented and validated without cloud
-execution; **Human** = needs the team or instructor; **Optional / not done** = bonus item not implemented.
+execution; **Submitted** = deliverable included for instructor assessment; **Optional / not done** = bonus item not
+implemented.
 Evidence paths are relative to the repository root. CI and end-to-end run links are in
 `Docs/08_Validation_and_Testing.md`.
 
@@ -50,9 +51,9 @@ The specification's two weightings differ: the section 7 checklist uses 10/25/25
 | C4.2 | GitHub Actions running tests / validation | `ci.yml` (lint, unit, integration, IaC/static); `e2e.yml` | runs listed in Doc 08 | Met |
 | C4.3 | README with step-by-step reproduction | `README.md` (Docker one command; native; tests) | commands executed | Met |
 | C4.4 | Cloud deployment artifacts | Terraform (`Scripts/infra/terraform`), `deploy.sh`, `cloudbuild.yaml`, `dataproc_main.py` | fmt/validate/TFLint/`terraform test`; ShellCheck; dry run | Met (static) |
-| C5.1 | Executive slide deck (PDF/PPTX) | `Docs/presentation/RetailIQ_Final_Presentation.{pptx,pdf}` (18 slides, native charts) | rendered with PowerPoint and inspected | Met |
+| C5.1 | Executive slide deck (PDF/PPTX) | `Docs/presentation/RetailIQ_Final_Presentation.{pptx,pdf}` (18 slides; PDF exported from the PPTX) | reviewed | Met |
 | C5.2 | Interactive dashboard linked to the data layer | A4 | as A4 | Met |
-| C5.3 | 10-15 minute MP4, all members speaking | script and demo plan in Doc 09 (about 12:40) | needs recording | **Human** |
+| C5.3 | 10-15 minute MP4, all members speaking | `Video/RetailIQ_Final_Presentation.mp4` (H.264, 3840x2160) | duration 14 min 57 s (ffprobe) | Submitted |
 | C5.4 | Citations for datasets, tools, documentation | `References.md` (APA; DOIs and URLs verified) | link checks | Met |
 
 ## D. Evaluation rubric, exemplary level (section 8)
@@ -63,16 +64,16 @@ The specification's two weightings differ: the section 7 checklist uses 10/25/25
 | D2 | Robust automated ingestion, comprehensive profiling, explicit cleansing, validation, missingness audits, schema anomaly handling | A1, C2.x; 36-check catalog; anomaly table (Doc 03 section 4); quarantine | Met |
 | D3 | Flawless ERD, rigorous Medallion/dimensional design, clear OLTP vs OLAP justification | C3.x; ERD from the live catalog; ADR-02/03; reconciliation 40/40 | Met |
 | D4 | Clean modular codebase, Docker, passing GitHub Actions, README with one-click reproduction | package layout; ruff clean; `bash Docker/up.sh`; CI green (Doc 08) | Met |
-| D5 | Engaging 10-15 minute video with balanced speakers; polished dashboard; professional deck | deck + dashboard done; balanced script (4:00 / 4:30 / 4:00) | Met except the video (**Human**) |
+| D5 | Engaging 10-15 minute video with balanced speakers; polished dashboard; professional deck | final deck (PPTX and PDF), six-page dashboard, recorded briefing (14 min 57 s) | Submitted |
 
 ## E. Packaging (section 9)
 
 | ID | Requirement | Implementation | Status |
 | --- | --- | --- | --- |
-| E1 | One zip: README.md, Docs/, Scripts/, Docker/, .github/workflows/, BI/, Video/, References.md | repository root follows this layout; `Scripts/tools/package_submission.py` builds the zip | Met |
-| E2 | Public or accessible GitHub repository | github.com/eddf-XIA/RetailIQ (currently **private** by owner request) | **Human** (grant access or make public) |
+| E1 | One zip: README.md, Docs/, Scripts/, Docker/, .github/workflows/, BI/, Video/, References.md | the submission root follows this layout | Met |
+| E2 | Public or accessible GitHub repository | <https://github.com/eddf-XIA/RetailIQ> (public) | Met |
 | E3 | References.md in APA or IEEE | APA 7 | Met |
-| E4 | Video: 10-15 min; 3-4 / 4-6 / 2-3 minute structure; everyone speaks | Doc 09 timing: 3:50 / 5:50 / 3:00 | **Human** (recording) |
+| E4 | Video: 10-15 min; 3-4 / 4-6 / 2-3 minute structure; everyone speaks | `Video/RetailIQ_Final_Presentation.mp4`, 14 min 57 s | Submitted |
 
 ## F. Optional extensions (section 6C, bonus)
 
@@ -86,14 +87,14 @@ The specification's two weightings differ: the section 7 checklist uses 10/25/25
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| G1 | Peer evaluation forms | **Human** |
-| G2 | Individual contributions visible in commit history | **Human** (history created from one account; see Doc 10) |
+| G1 | Peer evaluation forms | Outside this package (individual, confidential Canvas form) |
+| G2 | Individual contributions visible in commit history | Repository commits were made from one account (ByronXia); each member's briefing area is listed in `README.md` |
 | G3 | GCP as primary platform; terminate resources when idle | Configured (scale to zero, budget alerts, teardown); not deployed (no credits) — Met (static) |
 | G4 | Solo-project rules | n/a (team of 3) |
 
-## H. Final audit summary
+## H. Summary
 
-All technically actionable requirements are implemented and verified by execution, except the cloud deployment.
-That is fully configured and statically validated, but applying it needs an authorized project. The remaining
-items need people: the video, peer evaluations, repository access for graders, confirmation of the dataset and stack
-change with the instructor, and teammates' own contribution history.
+All mandatory requirements are implemented and verified by execution except the Google Cloud deployment, which is
+configured and statically validated but not applied (no authorized project). The optional AI-analytics and streaming
+extensions were not implemented. The dataset and analytical store differ from the Week 4 scope; ADR-01 and ADR-02 in
+`Docs/02_Architecture_and_Decisions.md` give the reasons.

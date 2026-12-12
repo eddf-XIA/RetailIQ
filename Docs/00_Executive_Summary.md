@@ -70,6 +70,6 @@ A reproducible platform:
 - rolling-origin demand forecasting;
 - a six-page Streamlit dashboard;
 - Docker and GitHub Actions automation;
-- Terraform and gcloud scripts for Google Cloud.
+- Terraform and gcloud scripts for Google Cloud (configured and statically validated; not deployed).
 
 Every number is reconciled across layers (40/40) and re-derived by an independent verification suite (58/58).

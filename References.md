@@ -93,6 +93,8 @@ https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientB
 
 Snowflake Inc. (2026). *Streamlit* (Version 1.68.0) [Computer software]. https://docs.streamlit.io/
 
+Anthropic. (2026). *Claude Code* [Computer software]. https://docs.anthropic.com/en/docs/claude-code
+
 Ruff, ShellCheck, hadolint, actionlint, TFLint, mermaid-cli and Selenium were used as development and validation
 tools at the versions recorded in `Docs/08_Validation_and_Testing.md`.
 

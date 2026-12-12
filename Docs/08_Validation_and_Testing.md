@@ -51,17 +51,10 @@ keys (FK).
 
 | Workflow | Run | Commit | Result |
 | --- | --- | --- | --- |
-| **CI (release, after the final quality revision)** | [48450869977](https://github.com/eddf-XIA/RetailIQ/actions/runs/48450869977) | `0fc02fc` | success: lint + unit (1 min 14 s), static/IaC (43 s), integration (5 min 36 s) |
-| **End-to-end (release, after the final quality revision)** | [48450870140](https://github.com/eddf-XIA/RetailIQ/actions/runs/48450870140) | `0fc02fc` | success in 16 min 9 s; container verification 54 PASS / 2 SKIP; replenishment counts 67/26/4/19 and forecast metrics identical to the local run |
-| CI | [48442881105](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881105) | `e32a8a2` | success: lint + unit (1 min 17 s), static/IaC (29 s), integration (6 min 22 s) |
-| End-to-end | [48442881008](https://github.com/eddf-XIA/RetailIQ/actions/runs/48442881008) | `e32a8a2` | success in 21 min 46 s: build images, pipeline twice, idempotency assertions, verification container, dashboard health, smoke test of 6 pages; evidence artifact `e2e-evidence` |
-| CI | [48440062393](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062393) | `048b354` | success |
-| End-to-end | [48440062583](https://github.com/eddf-XIA/RetailIQ/actions/runs/48440062583) | `048b354` | success in 15 min 23 s |
+| **CI (release)** | [48450869977](https://github.com/eddf-XIA/RetailIQ/actions/runs/48450869977) | `0fc02fc` | success: lint + unit (1 min 14 s), static/IaC (43 s), integration (5 min 36 s) |
+| **End-to-end (release)** | [48450870140](https://github.com/eddf-XIA/RetailIQ/actions/runs/48450870140) | `0fc02fc` | success in 16 min 9 s; container verification 54 PASS / 2 SKIP; replenishment counts 67/26/4/19 and forecast metrics identical to the local run |
 
-Earlier failing runs in the Actions history (actionlint findings, missing `pipefail`, and volume or UID permissions
-in containers) are listed in section 6 together with their fixes.
-
-The repository is private, so the links open only for accounts with access.
+The full run history is recorded in `Docs/generated/validation/ci_runs.json`.
 
 ## 5. Independent verification
 
@@ -86,44 +79,9 @@ read with delta-rs instead of Spark, and PostgreSQL is checked with its own SQL.
 Inside the pipeline container (E2E) the suite reports 54 PASS and 2 SKIP: the git-tracked-file and compose-file checks
 do not apply in an image without a checkout. Both pass locally.
 
-## 6. Defects found by testing and fixed
-
-| Found by | Defect | Fix |
-| --- | --- | --- |
-| Data contract | 25 negative unit costs violated the planned `unit_cost >= 0` rule | identified as average-cost residuals; made a soft check (INV-15) with a flag |
-| Integration test | SCD2 change counts computed lazily after MERGE (reported 0) | checkpoint staged rows and count before MERGE |
-| Integration test | malformed values would crash Spark under ANSI mode instead of being quarantined | `try_cast` / `try_to_timestamp` in Silver |
-| Unit test | libpq conninfo broke on passwords containing `'` or `\` | proper escaping |
-| actionlint (Linux) | `mkdir -p -m`, pipefail race in `grep -q` assertions | rewritten |
-| Review of workflow | GitHub's default shell lacks `pipefail`, so `cmd \| tee` hid failures | `shell: bash` for every job |
-| E2E | named volume owned by root; Hadoop refused an unnamed UID | init container prepares mounts; containers run as the image user |
-| Dashboard inspection | Streamlit cache keys ignored underscore parameters (query collisions); DuckDB `register()` views invisible to cursors | renamed parameters; materialized tables |
-| Dashboard inspection | store-level 80% intervals too narrow for mid-size series | scaled-residual intervals; out-of-sample coverage **82.7%** (nominal 80%) |
-| Verification | two checks with wrong expectations (documented rename; arro3 type names) | corrected, made explicit |
-
-## 7. Known limitations (not defects)
+## 6. Known limitations
 
 - Google Cloud deployment is statically validated only (see `07_Cloud_Deployment.md` section 6).
 - The pipeline image is large (Spark + JRE), which is acceptable for batch jobs.
 - Forecast accuracy is limited by about 46 weeks of history and low per-series volume. Sales are availability-censored.
 - Inventory history is left-censored before about January 2026.
-
-## 8. Final quality revision (2026-12-10)
-
-| Area | Change | Verification |
-| --- | --- | --- |
-| Dashboard freshness | Connection and query caches are keyed on a Delta-version fingerprint of all served tables (`data.lakehouse_fingerprint`), re-read every 30 s (`RETAILIQ_DASHBOARD_FRESHNESS_SECONDS`) or on the new sidebar "Refresh data" button; superseded in-memory copies are evicted (`max_entries=2`); the sidebar shows the current Lakehouse version | 3 new unit tests (fingerprint changes only on writes; a materialized connection is a snapshot; the cached query path serves new data after a rerun). Live check on the running app: the displayed version changed from `882f1b9178022826` to `12a5505c648f59b3` after `--steps forecast`, without a restart |
-| Forecast horizon alignment | Weeks of cover and forward demand now use only target weeks starting after the stock date (2026-04-27 to 2026-05-17, horizons 2-4); the week of 2026-04-20 (5 of 7 days before the snapshot) is excluded | mart columns `forecast_units_next_3w`, `forecast_weeks_used`, `demand_window_start`; all series use 3 weeks starting 2026-04-27 |
-| Interval aggregation | Removed summed weekly bounds (`forecast_lo80/hi80_next_4w`) from the replenishment mart and dashboard; documentation states that marginal weekly bounds are not aggregate intervals and that the chain interval (16 chain-weeks per horizon) is indicative only | reports and dashboard regenerated |
-| Forecast terminology | Test-only WAPE (out-of-sample) separated from validation + test combined WAPE; stated that the 8-week moving average is slightly better in the test window (39.6% vs 41.6%); coverage (82.7% of 3,712 test cells) described with its sample, dependence and marginal-coverage limitations | text review of README, Docs 00/06/09, forecast report, deck slide 11 |
-| Transfer claims | "Rebalancing" and "could be refilled" changed to potential transfer sources (a screen, not a feasible allocation plan) on the dashboard, slide 14 and in the docs | verification check of the 2,893 count still passes |
-| Financial terms | Dollar figures labeled as retail value at the current selling price, not cost; "capital at stake" wording removed. A one-off check confirms the recorded book cost of idle stock is lower than its retail value | text review |
-| Presentation readability | Chart axes 15 pt, legends 16 pt, slide 10 date labels every 4th week at 14 pt, entity map labels 14 pt; figures on slides 2, 11, 13, 14 and 16 computed from data | rendered with PowerPoint and inspected |
-
-Changed business figures (old -> new): weeks of cover 19.1 -> **19.0**; forward demand 7,873 units over 4 weeks ->
-**5,924 units over the 3 full weeks after 2026-04-24**; hold/reduce inbound 66 -> **67** series; markdown/transfer
-review 27 -> **26**. Unchanged: forecast accuracy, 93 series above 12 weeks of cover, idle stock (69.1%, $2.58M
-retail value), 3,191 out-of-stock store-SKUs, 2,893 with a potential transfer source.
-
-Results after the revision: ruff clean; **37/37 pytest** (26 unit, 7 Spark/Delta, 4 PostgreSQL) in 6 min 6 s;
-independent verification **58/58**; GitHub Actions runs listed in `ci_runs.json` and section 4.

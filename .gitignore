@@ -1,6 +1,5 @@
 # --- Data (never committed: retrieved from Mendeley Data with checksum verification) ---
 data/*
-!data/README.md
 *.csv
 *.csv.gz
 !Scripts/tests/fixtures/*.csv
@@ -10,7 +9,6 @@ data/*
 .env.*
 !.env.example
 Docker/secrets/*
-!Docker/secrets/README.md
 *.pem
 *.key
 *credentials*.json
@@ -47,6 +45,10 @@ Scripts/tools/winfs/build/
 logs/
 *.log
 .streamlit/secrets.toml
+
+# --- Presentation video and submission archives (submitted via Canvas, not committed) ---
+*.mp4
+*.zip
 
 # --- OS / editor ---
 .DS_Store

@@ -1,4 +1,4 @@
-# Data provenance, reconciliation of project materials, and governance
+# Data provenance and governance
 
 ## 1. Source
 
@@ -14,16 +14,16 @@
 
 The pipeline pins these digests in `Scripts/retailiq/ingest/source_manifest.yaml`. Every run compares (1) the
 digest the API reports, (2) the digest of the bytes actually received, and (3) the pinned digest, and it stops if
-the upstream file ever changes. The supplied files in `Data/Retail Transactions and Stocks Data/` have the same
-digests as the API copies.
+the upstream file ever changes. The course-supplied copies of the files have the same digests as the API copies.
 
 **Redistribution decision.** CC BY 4.0 permits redistribution, but the repository does not commit the raw data.
 The files are large (one is close to GitHub's 100 MB limit), and retrieving from the official source keeps one
 authoritative copy. The test fixtures are a 3-store x 30-SKU unmodified row subset with attribution.
 
-## 2. Reconciling the earlier project materials
+## 2. Differences from the Week 4 scope materials
 
-The Week 4 materials mixed two different datasets. The table records what was claimed and what the data shows.
+The Week 4 scope materials (`Docs/scope_approval/`) mixed two different datasets. The table compares their
+statements with the verified data.
 
 | Claim | Where | Verified result |
 | --- | --- | --- |
@@ -36,15 +36,14 @@ The Week 4 materials mixed two different datasets. The table records what was cl
 | Size "approximately 132.7 MB" | Planning note p.4, slide 6 | **Unit correction:** 139.07 MB decimal = 132.62 MiB binary |
 | Inventory 100.0 MB / sales 39.1 MB / combined 139.1 MB | Slide 4 | **Verified** (decimal MB) |
 | 97.84% of sales rows match inventory on product + store | Slide 4 | **Verified** (123,034 rows), but this is pair-level only and ignores dates |
-| 73.63% match under an inclusive interval join | Style guide | **Verified** (92,591 rows). With the end-of-day semantics (opening state = state on d-1) linkage is **96.02%** |
+| 73.63% match under an inclusive interval join | Week 4 team notes | **Verified** (92,591 rows). With the end-of-day semantics (opening state = state on d-1) linkage is **96.02%** |
 | 0 exact duplicates | Slide 4 | **Verified** for both files; the business keys are also unique |
 | 1,380 negative on-hand rows | Slide 4 | **Verified** (0.48%), kept and flagged |
 | 100% of Reason of Return missing | Slide 4 | **Verified** (7,491 return lines) |
-| 22,701 open intervals (9999-12-31) | Style guide | **Verified** |
-| Stock Status is not a stockout indicator | Style guide | **Confirmed:** it is a price status sharing the Sales Type vocabulary |
-| Team member name "Leo Wang" | Earlier deck | Uses **Guozheng Wang**, per the latest roster in the style guide |
+| 22,701 open intervals (9999-12-31) | Week 4 team notes | **Verified** |
+| Stock Status is not a stockout indicator | Week 4 team notes | **Confirmed:** it is a price status sharing the Sales Type vocabulary |
 
-New findings that the earlier materials did not have: residual book cost on 7,542 zero-quantity records, 25
+Findings not in the Week 4 materials: residual book cost on 7,542 zero-quantity records, 25
 negative unit costs (average-cost residuals), left-censored inventory coverage (90% of eventually-observed store-SKUs
 only by 2026-01-12), two store-closure days, and the end-of-day stock-flow identity behind ADR-05.
 

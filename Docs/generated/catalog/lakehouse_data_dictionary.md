@@ -1,6 +1,6 @@
 # Lakehouse data dictionary (Delta Lake)
 
-Generated from the Delta transaction logs under `E:\Academic\Academic\Uchicago\2026 Fall\31011\Final\RetailIQ\data\lakehouse`.
+Generated from the Delta transaction logs under `data/lakehouse`.
 
 ## bronze.sales_raw
 
